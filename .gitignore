@@ -1,0 +1,35 @@
+# Derleme çıktıları (exe'yi GitHub Releases ile dağıtın)
+*.exe
+*.o
+*.obj
+*.res
+*.pdb
+*.ilk
+*.zip
+
+# Kullanıcı verisi asla depoya girmemeli
+notlar.dat
+notlar.bak
+notlar.anahtar
+notlar.bozuk.dat
+*.dat.tmp
+Veri/
+Arsiv/
+portable
+portable.txt
+
+# Düzenleyici / işletim sistemi dosyaları
+.vs/
+.vscode/
+*.user
+Thumbs.db
+.DS_Store
+
+# Paketler ve derleme artıkları
+dist/
+*.zip
+__pycache__/
+*.pyc
+
+# Site ayrı (gizli) repoda tutulur
+site/
