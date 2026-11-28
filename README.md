@@ -24,8 +24,10 @@ No installation, no account, no cloud. Notes are encrypted on your own computer.
 - **Start over:** From **I forgot my password** you can reset the notebook.
   Old files are not deleted; they are moved to a dated folder under `Arsiv` in the data folder.
 - **Reminders:** Give any note a date and time. When it is due you get a tray notification and a dialog where you can open the note or snooze it for 10 minutes.
-- **Files:** Open `.md`, `.txt`, `.sql` and `.json` files with **Open file** (Ctrl+O), by drag and drop, or from Windows "Open with".
-  Opened files are shown in preview. SQL and JSON files are added as code blocks.
+- **Import and export:** bring `.md`, `.txt`, `.sql` and `.json` files in with **Import file** (Ctrl+O), by drag and drop, or from Windows "Open with".
+  Importing copies the file's content into a new note. The original file is never edited, moved or deleted, and deleting the note does not touch it.
+  **Export note** (Ctrl+E) saves a note as `.md`, `.txt`, `.sql` or `.json`. For `.sql` and `.json`, only the code inside the note's code blocks is written.
+  Imported files are shown in preview. SQL and JSON files are added as code blocks.
 - **Markdown preview** (Ctrl+P / F5), rendered with Edge WebView2: headings, tables, highlighted code blocks with a Copy button, quotes, links.
   Clicking a to-do checkbox (`- [ ]`) in the preview updates the note. Without WebView2 a simpler built-in preview is used.
 - **SQL in SSMS colours:** keywords blue, functions magenta, strings red, comments green, `AND`/`JOIN`/`NULL` grey, including T-SQL extras such as `TOP` and `GETDATE`.
@@ -52,8 +54,8 @@ The app starts in your Windows language and can be switched from the **Dil / Lan
 |---|---|
 | Ctrl+N | New note |
 | Ctrl+S | Save |
-| Ctrl+O | Open file (.md .txt .sql .json) |
-| Ctrl+E | Export note as .md |
+| Ctrl+O | Import file (.md .txt .sql .json) |
+| Ctrl+E | Export note (.md .txt .sql .json) |
 | Ctrl+P or F5 | Preview / edit |
 | Ctrl+V | Paste (converts formatted text to Markdown) |
 | Ctrl+Shift+V | Paste as plain text |

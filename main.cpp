@@ -1543,7 +1543,7 @@ static void ImportDialog() {
                        T(L"Tüm dosyalar") + L" (*.*)" + L'\0' + L"*.*" + L'\0' + L'\0';
     ofn.lpstrFilter = flt.c_str();
     ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
-    ofn.lpstrTitle = T(L"Dosya aç");
+    ofn.lpstrTitle = T(L"Dosya içe aktar");
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_ALLOWMULTISELECT | OFN_EXPLORER;
     if (!GetOpenFileNameW(&ofn)) return;
     std::wstring first = file;
@@ -1555,24 +1555,81 @@ static void ImportDialog() {
     SaveData();
 }
 
+// Notun yalnızca SQL ya da JSON kod bloklarından oluşup oluşmadığına bakar.
+// Öyleyse dışa aktarmada o biçim önerilir.
+static std::wstring NoteCodeKind(const std::wstring& body) {
+    std::vector<FenceBlock> fb = FindFences(body);
+    if (fb.size() != 1) return L"";
+    std::wstring lang = ToLowerTR(fb[0].lang);
+    std::wstring kind = LangIsSql(lang) ? L"sql" : LangIsJson(lang) ? L"json" : L"";
+    if (kind.empty()) return L"";
+    // Blok dışında yazı varsa bu bir Markdown notudur
+    std::wstring rest = body.substr(0, fb[0].start) + body.substr(fb[0].end);
+    std::wstring t;
+    for (wchar_t c : rest) if (c != L'`' && c != L'~' && !iswspace(c)) t += c;
+    // Geriye yalnızca çit satırındaki dil adı kalmalı
+    if (t != fb[0].lang) return L"";
+    return kind;
+}
+
+// .sql / .json olarak dışa aktarırken yalnızca o dildeki kod bloklarının içeriği yazılır.
+// Notta o dilde blok yoksa notun metni olduğu gibi yazılır.
+static std::wstring CodeForExport(const std::wstring& body, bool sql) {
+    std::wstring out;
+    for (const FenceBlock& f : FindFences(body)) {
+        std::wstring lang = ToLowerTR(f.lang);
+        if (sql ? !LangIsSql(lang) : !LangIsJson(lang)) continue;
+        std::wstring code = body.substr(f.start, f.end - f.start);
+        while (!code.empty() && (code.back() == L'\n' || code.back() == L'\r')) code.pop_back();
+        if (!out.empty()) out += sql ? L"\r\n\r\n" : L"\r\n";
+        out += code;
+        if (!sql) break;   // JSON dosyası tek bir belge olmalı
+    }
+    if (out.empty()) out = body;
+    return out + L"\r\n";
+}
+
 static void ExportCurrent() {
     CommitCurrent();
     Note* n = FindNote(g_curId);
     if (!n) return;
+    std::wstring kind = NoteCodeKind(n->body);
+    std::wstring base = SanitizeFileName(DisplayTitle(*n));
+    // Başlık zaten uzantı taşıyorsa (ör. "rapor.sql") tekrar eklenmesin
+    for (const wchar_t* e : { L".sql", L".json", L".md", L".txt" }) {
+        size_t el = lstrlenW(e);
+        if (base.size() > el && ToLowerTR(base.substr(base.size() - el)) == e) { base.resize(base.size() - el); break; }
+    }
+    std::wstring defExt = kind.empty() ? L"md" : kind;
     wchar_t file[MAX_PATH * 2];
-    lstrcpynW(file, (SanitizeFileName(DisplayTitle(*n)) + L".md").c_str(), ARRAYSIZE(file));
+    lstrcpynW(file, (base + L"." + defExt).c_str(), ARRAYSIZE(file));
     OPENFILENAMEW ofn = {};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = g_hwnd;
-    std::wstring flt = std::wstring(L"Markdown (*.md)") + L'\0' + L"*.md" + L'\0' +
-                       T(L"Tüm dosyalar") + L" (*.*)" + L'\0' + L"*.*" + L'\0' + L'\0';
+    std::wstring flt = std::wstring(T(L"Markdown dosyaları")) + L" (*.md)" + L'\0' + L"*.md" + L'\0' +
+                       T(L"Metin dosyaları") + L" (*.txt)" + L'\0' + L"*.txt" + L'\0' +
+                       T(L"SQL dosyaları") + L" (*.sql)" + L'\0' + L"*.sql" + L'\0' +
+                       T(L"JSON dosyaları") + L" (*.json)" + L'\0' + L"*.json" + L'\0' + L'\0';
     ofn.lpstrFilter = flt.c_str();
+    ofn.nFilterIndex = kind == L"sql" ? 3 : kind == L"json" ? 4 : 1;
     ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
-    ofn.lpstrDefExt = L"md";
-    ofn.lpstrTitle = T(L"Notu Markdown olarak dışa aktar");
+    ofn.lpstrDefExt = defExt.c_str();
+    ofn.lpstrTitle = T(L"Notu dışa aktar");
     ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER;
     if (!GetSaveFileNameW(&ofn)) return;
-    std::string data = NoteToMd(*n);
+    // Biçimi önce dosya uzantısından, yoksa seçilen filtreden belirle
+    std::wstring path = file, ext;
+    size_t dot = path.find_last_of(L'.'), sl = path.find_last_of(L"\\/");
+    if (dot != std::wstring::npos && (sl == std::wstring::npos || dot > sl)) ext = ToLowerTR(path.substr(dot));
+    if (ext != L".md" && ext != L".markdown" && ext != L".txt" && ext != L".sql" && ext != L".json") {
+        static const wchar_t* byIdx[] = { L".md", L".md", L".txt", L".sql", L".json" };
+        ext = byIdx[ofn.nFilterIndex <= 4 ? ofn.nFilterIndex : 1];
+    }
+    std::string data;
+    if (ext == L".txt")       data = ToUtf8(n->body);
+    else if (ext == L".sql")  data = ToUtf8(CodeForExport(n->body, true));
+    else if (ext == L".json") data = ToUtf8(CodeForExport(n->body, false));
+    else                      data = NoteToMd(*n);
     if (!WriteFileAll(file, data.data(), data.size()))
         MessageBoxW(g_hwnd, T(L"Dosya yazılamadı."), APP_NAME, MB_ICONERROR);
 }
@@ -3868,8 +3925,8 @@ static HMENU BuildMenu() {
     AppendMenuW(f, MF_STRING, IDM_NEW, T(L"&Yeni not\tCtrl+N"));
     AppendMenuW(f, MF_STRING, IDM_SAVE, T(L"&Kaydet\tCtrl+S"));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(f, MF_STRING, IDM_IMPORT, T(L"&Dosya aç (.md .txt .sql .json)...\tCtrl+O"));
-    AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu Markdown olarak &dışa aktar...\tCtrl+E"));
+    AppendMenuW(f, MF_STRING, IDM_IMPORT, T(L"&İçe aktar (.md .txt .sql .json)...\tCtrl+O"));
+    AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu &dışa aktar (.md .txt .sql .json)...\tCtrl+E"));
     AppendMenuW(f, MF_STRING, IDM_EXPORTALL, T(L"&Tüm notları klasöre dışa aktar..."));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
     AppendMenuW(f, MF_STRING, IDM_LOCK, T(L"Ki&litle\tCtrl+L"));
