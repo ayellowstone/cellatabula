@@ -9,7 +9,7 @@
 A personal notebook for Windows in a single file (`CellaTabula.exe`), written in plain Win32 C++.
 No installation, no account, no cloud. Notes are encrypted on your own computer.
 
-![Cella Tabula website](docs/site-onizleme.jpg)
+![Cella Tabula website](docs/site-preview.jpg)
 
 ## Features
 

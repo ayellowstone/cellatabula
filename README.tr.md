@@ -6,6 +6,8 @@
 
 [English](README.md) · **Türkçe**
 
+![Cella Tabula web sitesi](docs/site-onizleme.jpg)
+
 Saf Win32 API ile yazılmış, tek dosyalık (`CellaTabula.exe`) kişisel not uygulaması.
 Kurulum gerektirmez; Windows 10 ve 11'de çalışır.
 
