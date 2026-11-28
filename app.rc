@@ -5,11 +5,11 @@ IDI_APP ICON "app.ico"
 IDI_MOONBRASS ICON "moonbrass.ico"
 1 24 "app.manifest"
 
-IDR_PREVIEW   RCDATA "web/preview.html"
-IDR_MARKED    RCDATA "web/marked.js"
-IDR_PURIFY    RCDATA "web/purify.js"
-IDR_HLJS      RCDATA "web/highlight.js"
-IDR_WV2LOADER RCDATA "web/WebView2Loader.dll"
+IDR_PREVIEW   RCDATA "preview/preview.html"
+IDR_MARKED    RCDATA "preview/marked.js"
+IDR_PURIFY    RCDATA "preview/purify.js"
+IDR_HLJS      RCDATA "preview/highlight.js"
+IDR_WV2LOADER RCDATA "preview/WebView2Loader.dll"
 
 // Dialog metinleri calisma aninda (Turkce) atanir.
 IDD_UNLOCK DIALOGEX 0, 0, 260, 90

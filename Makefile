@@ -10,7 +10,7 @@ TARGET = CellaTabula.exe
 
 all: $(TARGET)
 
-app.res.o: app.rc app.ico moonbrass.ico app.manifest resource.h $(wildcard web/*)
+app.res.o: app.rc app.ico moonbrass.ico app.manifest resource.h $(wildcard preview/*)
 	$(WINDRES) -O coff app.rc -o $@
 
 $(TARGET): main.cpp lang.inc formatters.h resource.h app.res.o

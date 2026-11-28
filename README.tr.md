@@ -146,4 +146,4 @@ Değiştirilmiş sürümler başka bir ad ve logo kullanmalıdır.
 [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0 / MPL-2.0),
 [highlight.js](https://highlightjs.org) (BSD-3) ve Microsoft'un imzalı `WebView2Loader.dll` dosyası
 (Microsoft WebView2 SDK lisansı kapsamında yeniden dağıtılabilir; kaynak: NuGet `Microsoft.Web.WebView2` paketi).
-Lisans metinleri `web` klasöründedir.
+Lisans metinleri `preview` klasöründedir.

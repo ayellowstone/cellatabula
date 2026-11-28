@@ -126,4 +126,4 @@ Embedded in the exe for the preview: [marked](https://github.com/markedjs/marked
 [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0 / MPL-2.0),
 [highlight.js](https://highlightjs.org) (BSD-3) and Microsoft's signed `WebView2Loader.dll`
 (redistributable under the Microsoft WebView2 SDK license; source: NuGet package `Microsoft.Web.WebView2`).
-License texts are in the `web` folder.
+License texts are in the `preview` folder.
