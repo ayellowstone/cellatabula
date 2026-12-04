@@ -108,7 +108,7 @@ If you find a security issue, please report it through GitHub's **Security → R
 
 ## Releases
 
-Versions are shown in Roman numerals in the app and on the website (1.1 is **I.I**, 2.0.3 is **II.N.III**, using N for zero). Git tags and file versions stay numeric, for example `v1.2.0`. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Versions are shown in Roman numerals in the app and on the website (1.1 is **I.I**, 2.0.3 is **II.N.III**, using N for zero). Git tags and file versions stay numeric, for example `v1.2.0`. What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and what's coming next is in [ROADMAP.md](ROADMAP.md).
 
 
 Built executables are not committed. Build with `make` and attach the exe to a GitHub **Release**. Unsigned executables may trigger a Windows SmartScreen warning.
