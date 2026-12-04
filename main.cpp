@@ -29,6 +29,7 @@
 #include <bcrypt.h>
 #include <dwmapi.h>
 #include <wincrypt.h>
+#include <wininet.h>
 
 #include <string>
 #include <vector>
@@ -1589,6 +1590,8 @@ static std::wstring CodeForExport(const std::wstring& body, bool sql) {
     return out + L"\r\n";
 }
 
+static void StartHtmlExport(const Note& n, const std::wstring& path);
+
 static void ExportCurrent() {
     CommitCurrent();
     Note* n = FindNote(g_curId);
@@ -1596,7 +1599,7 @@ static void ExportCurrent() {
     std::wstring kind = NoteCodeKind(n->body);
     std::wstring base = SanitizeFileName(DisplayTitle(*n));
     // Başlık zaten uzantı taşıyorsa (ör. "rapor.sql") tekrar eklenmesin
-    for (const wchar_t* e : { L".sql", L".json", L".md", L".txt" }) {
+    for (const wchar_t* e : { L".sql", L".json", L".md", L".txt", L".html" }) {
         size_t el = lstrlenW(e);
         if (base.size() > el && ToLowerTR(base.substr(base.size() - el)) == e) { base.resize(base.size() - el); break; }
     }
@@ -1609,7 +1612,8 @@ static void ExportCurrent() {
     std::wstring flt = std::wstring(T(L"Markdown dosyaları")) + L" (*.md)" + L'\0' + L"*.md" + L'\0' +
                        T(L"Metin dosyaları") + L" (*.txt)" + L'\0' + L"*.txt" + L'\0' +
                        T(L"SQL dosyaları") + L" (*.sql)" + L'\0' + L"*.sql" + L'\0' +
-                       T(L"JSON dosyaları") + L" (*.json)" + L'\0' + L"*.json" + L'\0' + L'\0';
+                       T(L"JSON dosyaları") + L" (*.json)" + L'\0' + L"*.json" + L'\0' +
+                       T(L"HTML sayfası") + L" (*.html)" + L'\0' + L"*.html;*.htm" + L'\0' + L'\0';
     ofn.lpstrFilter = flt.c_str();
     ofn.nFilterIndex = kind == L"sql" ? 3 : kind == L"json" ? 4 : 1;
     ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
@@ -1621,10 +1625,12 @@ static void ExportCurrent() {
     std::wstring path = file, ext;
     size_t dot = path.find_last_of(L'.'), sl = path.find_last_of(L"\\/");
     if (dot != std::wstring::npos && (sl == std::wstring::npos || dot > sl)) ext = ToLowerTR(path.substr(dot));
-    if (ext != L".md" && ext != L".markdown" && ext != L".txt" && ext != L".sql" && ext != L".json") {
-        static const wchar_t* byIdx[] = { L".md", L".md", L".txt", L".sql", L".json" };
-        ext = byIdx[ofn.nFilterIndex <= 4 ? ofn.nFilterIndex : 1];
+    if (ext != L".md" && ext != L".markdown" && ext != L".txt" && ext != L".sql" && ext != L".json" &&
+        ext != L".html" && ext != L".htm") {
+        static const wchar_t* byIdx[] = { L".md", L".md", L".txt", L".sql", L".json", L".html" };
+        ext = byIdx[ofn.nFilterIndex <= 5 ? ofn.nFilterIndex : 1];
     }
+    if (ext == L".html" || ext == L".htm") { StartHtmlExport(*n, file); return; }
     std::string data;
     if (ext == L".txt")       data = ToUtf8(n->body);
     else if (ext == L".sql")  data = ToUtf8(CodeForExport(n->body, true));
@@ -2611,6 +2617,164 @@ static void FormatBlockAt(int index) {
     }
 }
 
+// ---------------------------------------------------------------------
+//  HTML dışa aktarma. Sayfa önizlemedeki biçimle (tema, kod renkleri)
+//  önizleme betiğinde üretilir; dış görseller burada indirilip
+//  data: adresi olarak gömülür. Kenar notları ve betikler dahil edilmez.
+// ---------------------------------------------------------------------
+static std::wstring g_htmlExportPath;
+static const size_t kMaxEmbedImage = 20u * 1024 * 1024;   // görsel başına üst sınır
+
+static std::string Base64(const std::string& d) {
+    static const char* A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string o; o.reserve((d.size() + 2) / 3 * 4);
+    size_t i = 0;
+    for (; i + 2 < d.size(); i += 3) {
+        uint32_t v = ((uint8_t)d[i] << 16) | ((uint8_t)d[i + 1] << 8) | (uint8_t)d[i + 2];
+        o += A[v >> 18]; o += A[(v >> 12) & 63]; o += A[(v >> 6) & 63]; o += A[v & 63];
+    }
+    if (i + 1 == d.size()) {
+        uint32_t v = (uint8_t)d[i] << 16;
+        o += A[v >> 18]; o += A[(v >> 12) & 63]; o += "==";
+    } else if (i + 2 == d.size()) {
+        uint32_t v = ((uint8_t)d[i] << 16) | ((uint8_t)d[i + 1] << 8);
+        o += A[v >> 18]; o += A[(v >> 12) & 63]; o += A[(v >> 6) & 63]; o += '=';
+    }
+    return o;
+}
+
+// Dosyanın ilk baytlarından görsel türünü bulur
+static std::string SniffImage(const std::string& d) {
+    auto starts = [&](const char* m, size_t n, size_t off = 0) { return d.size() >= off + n && memcmp(d.data() + off, m, n) == 0; };
+    if (starts("\x89PNG\r\n\x1a\n", 8)) return "image/png";
+    if (starts("\xff\xd8\xff", 3)) return "image/jpeg";
+    if (starts("GIF87a", 6) || starts("GIF89a", 6)) return "image/gif";
+    if (starts("RIFF", 4) && starts("WEBP", 4, 8)) return "image/webp";
+    if (starts("ftypavif", 8, 4)) return "image/avif";
+    if (starts("BM", 2)) return "image/bmp";
+    if (starts("\0\0\1\0", 4)) return "image/x-icon";
+    return std::string();
+}
+
+static bool FetchImage(HINTERNET inet, const std::wstring& url, std::string& data, std::string& mime) {
+    data.clear(); mime.clear();
+    HINTERNET h = InternetOpenUrlW(inet, url.c_str(), NULL, 0,
+        INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI | INTERNET_FLAG_NO_AUTH, 0);
+    if (!h) return false;
+    DWORD code = 0, sz = sizeof(code);
+    bool ok = HttpQueryInfoW(h, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &code, &sz, NULL) && code == 200;
+    DWORD len = 0; sz = sizeof(len);
+    if (ok && HttpQueryInfoW(h, HTTP_QUERY_CONTENT_LENGTH | HTTP_QUERY_FLAG_NUMBER, &len, &sz, NULL) && len > kMaxEmbedImage) ok = false;
+    wchar_t ct[256] = L""; sz = sizeof(ct);
+    if (ok && HttpQueryInfoW(h, HTTP_QUERY_CONTENT_TYPE, ct, &sz, NULL)) {
+        for (const wchar_t* p = ct; *p && *p != L';'; p++) {
+            wchar_t c = towlower(*p);
+            if ((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'/' || c == L'+' || c == L'-' || c == L'.') mime += (char)c;
+        }
+    }
+    std::vector<char> buf(64 * 1024);
+    while (ok) {
+        DWORD rd = 0;
+        if (!InternetReadFile(h, buf.data(), (DWORD)buf.size(), &rd)) { ok = false; break; }
+        if (!rd) break;
+        if (data.size() + rd > kMaxEmbedImage) { ok = false; break; }
+        data.append(buf.data(), rd);
+    }
+    InternetCloseHandle(h);
+    if (!ok || data.empty()) return false;
+    std::string sniff = SniffImage(data);
+    if (!sniff.empty()) mime = sniff;
+    else if (mime != "image/svg+xml") return false;   // görsel olmayan yanıt gömülmez
+    return true;
+}
+
+static void StartHtmlExport(const Note& n, const std::wstring& path) {
+    if (g_wvState != WV_READY || !g_wvPageReady || !g_wv) {
+        MessageBoxW(g_hwnd, T(L"HTML olarak dışa aktarmak için WebView2 önizlemesi gerekir."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
+    static const wchar_t* LC[LNG_COUNT] = { L"tr", L"en", L"de", L"it", L"fr", L"es", L"pt" };
+    g_htmlExportPath = path;
+    std::wstring j = L"{\"cmd\":\"export\",\"md\":\"" + JsonEsc(n.body) +
+                     L"\",\"title\":\"" + JsonEsc(DisplayTitle(n)) +
+                     L"\",\"theme\":\"" + g_pal.css +
+                     L"\",\"lang\":\"" + LC[g_lang] +
+                     L"\",\"i18n\":{\"code\":\"" + JsonEsc(T(L"kod")) + L"\"}}";
+    g_wv->PostWebMessageAsJson(j.c_str());
+}
+
+// Önizlemeden gelen sayfa: ilk satır görsel sayısı, sonra her satıra bir adres, ardından HTML
+static void FinishHtmlExport(const std::wstring& msg) {
+    std::wstring path; path.swap(g_htmlExportPath);
+    if (path.empty()) return;
+    size_t p = msg.find(L'\n');
+    if (p == std::wstring::npos) return;
+    int count = _wtoi(msg.substr(0, p).c_str());
+    std::vector<std::wstring> urls;
+    for (int i = 0; i < count && p != std::wstring::npos; i++) {
+        size_t e = msg.find(L'\n', p + 1);
+        if (e == std::wstring::npos) return;
+        urls.push_back(msg.substr(p + 1, e - p - 1));
+        p = e;
+    }
+    std::string html = ToUtf8(msg.substr(p + 1));
+
+    HCURSOR old = SetCursor(LoadCursorW(NULL, IDC_WAIT));
+    std::vector<std::string> repl(urls.size());
+    int embedded = 0;
+    if (!urls.empty()) {
+        HINTERNET inet = InternetOpenW(L"CellaTabula", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+        if (inet) {
+            DWORD to = 15000;
+            InternetSetOptionW(inet, INTERNET_OPTION_CONNECT_TIMEOUT, &to, sizeof(to));
+            InternetSetOptionW(inet, INTERNET_OPTION_RECEIVE_TIMEOUT, &to, sizeof(to));
+        }
+        ULONGLONG start = GetTickCount64();
+        std::string data, mime;
+        for (size_t i = 0; i < urls.size(); i++) {
+            if (inet && GetTickCount64() - start < 120000 && FetchImage(inet, urls[i], data, mime)) {
+                repl[i] = "data:" + mime + ";base64," + Base64(data);
+                embedded++;
+            } else {
+                // Gömülemeyen görsel dış bağlantı olarak kalır
+                for (char c : ToUtf8(urls[i])) {
+                    if (c == '&') repl[i] += "&amp;"; else if (c == '"') repl[i] += "&quot;";
+                    else if (c == '<') repl[i] += "&lt;"; else if (c == '>') repl[i] += "&gt;"; else repl[i] += c;
+                }
+            }
+        }
+        if (inet) InternetCloseHandle(inet);
+    }
+    std::string out; out.reserve(html.size());
+    static const char tag[] = "src=\"ctimg:";
+    size_t q = 0;
+    for (;;) {
+        size_t f = html.find(tag, q);
+        if (f == std::string::npos) { out.append(html, q, std::string::npos); break; }
+        size_t num = f + sizeof(tag) - 1, e = num;
+        while (e < html.size() && html[e] >= '0' && html[e] <= '9') e++;
+        size_t k = e > num ? (size_t)atoi(html.substr(num, e - num).c_str()) : (size_t)-1;
+        if (e < html.size() && html[e] == '"' && k < repl.size()) {
+            out.append(html, q, f - q);
+            out += "src=\"" + repl[k] + "\"";
+            q = e + 1;
+        } else {
+            out.append(html, q, num - q);
+            q = num;
+        }
+    }
+    SetCursor(old);
+    if (!WriteFileAll(path, out.data(), out.size())) {
+        MessageBoxW(g_hwnd, T(L"Dosya yazılamadı."), APP_NAME, MB_ICONERROR);
+        return;
+    }
+    if (!urls.empty()) {
+        std::wstring m = Fmt(T(L"%1 görselden %2 tanesi sayfaya gömüldü."), std::to_wstring(urls.size()), std::to_wstring(embedded));
+        if (embedded < (int)urls.size()) m += L"\n" + std::wstring(T(L"Gömülemeyen görseller bağlantı olarak kaldı."));
+        MessageBoxW(g_hwnd, m.c_str(), APP_NAME, MB_ICONINFORMATION);
+    }
+}
+
 static void WvOnMessage(const std::wstring& m) {
     if (m.find(L'\x1f') != std::wstring::npos) {   // Marginalia mesajları: tür \x1f alan \x1f ...
         std::vector<std::wstring> f;
@@ -2644,6 +2808,8 @@ static void WvOnMessage(const std::wstring& m) {
         SetClipboardText(NormalizeNewlines(arg));
     } else if (kind == L"fmt") {
         FormatBlockAt(_wtoi(arg.c_str()));
+    } else if (kind == L"exphtml") {
+        FinishHtmlExport(arg);
     } else if (kind == L"task") {
         if (!FindNote(g_curId)) return;
         std::wstring body = GetText(g_hBody);
@@ -3926,7 +4092,7 @@ static HMENU BuildMenu() {
     AppendMenuW(f, MF_STRING, IDM_SAVE, T(L"&Kaydet\tCtrl+S"));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
     AppendMenuW(f, MF_STRING, IDM_IMPORT, T(L"&İçe aktar (.md .txt .sql .json)...\tCtrl+O"));
-    AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu &dışa aktar (.md .txt .sql .json)...\tCtrl+E"));
+    AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu &dışa aktar (.md .txt .sql .json .html)...\tCtrl+E"));
     AppendMenuW(f, MF_STRING, IDM_EXPORTALL, T(L"&Tüm notları klasöre dışa aktar..."));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
     AppendMenuW(f, MF_STRING, IDM_LOCK, T(L"Ki&litle\tCtrl+L"));

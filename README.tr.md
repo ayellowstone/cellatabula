@@ -30,10 +30,11 @@ Kurulum gerektirmez; Windows 10 ve 11'de çalışır.
 - **İçe ve dışa aktarma:** `.md`, `.txt`, `.sql` ve `.json` dosyaları **İçe aktar** (Ctrl+O), sürükle-bırak ya da Windows'un "Birlikte aç" menüsüyle alınır ve önizlemede gösterilir. SQL ve JSON dosyaları nota kod bloğu olarak eklenir.
   İçe aktarma, dosyanın içeriğini yeni bir nota kopyalar. Asıl dosya hiçbir zaman düzenlenmez, taşınmaz ya da silinmez. Notu silmek de dosyaya dokunmaz.
   **Notu dışa aktar** (Ctrl+E) notu `.md`, `.txt`, `.sql` ya da `.json` olarak kaydeder. `.sql` ve `.json` seçilirse yalnızca nottaki kod bloklarının içeriği yazılır.
+  `.html` seçilirse önizlemedeki görünümle (seçili tema, kod renkleri, tablolar, yapılacaklar) tek başına açılan bir sayfa kaydedilir; betik ve kenar notları eklenmez. Web'deki görseller bir kez indirilip sayfaya gömülür (her biri en fazla 20 MB); gömülemeyenler bağlantı olarak kalır. HTML dışa aktarma WebView2 önizlemesi gerektirir.
 - **SQL, SSMS renkleriyle:** Anahtar sözcükler mavi, fonksiyonlar pembe, metinler kırmızı, yorumlar yeşil, `AND`/`JOIN`/`NULL` gri. `TOP`, `GETDATE` gibi T-SQL sözcükleri de dahil.
 - **JSON ve SQL biçimlendirme:** **JSON biçimlendir** (Ctrl+Shift+J) ve **SQL biçimlendir** (Ctrl+Shift+Q) seçime, nottaki ```json / ```sql bloklarına ya da tüm nota uygulanır. Hatalı JSON'da satır ve sütun gösterilir. Önizlemedeki kod bloklarında da **Biçimlendir** düğmesi vardır.
 - **Markdown:**
-  - Notu `.md`, `.txt`, `.sql` ya da `.json` olarak dışa aktarma (Ctrl+E) ya da tüm notları bir klasöre aktarma
+  - Notu `.md`, `.txt`, `.sql`, `.json` ya da `.html` olarak dışa aktarma (Ctrl+E) ya da tüm notları bir klasöre aktarma
   - Biçimli önizleme (Ctrl+P / F5). Windows'taki Edge WebView2 motoruyla çizilir:
     başlıklar, tablolar, renklendirilmiş kod blokları ("Kopyala" düğmesiyle), alıntılar, bağlantılar.
     Yapılacak kutucuklarına (`- [ ]`) önizlemede tıklayınca not da güncellenir.
@@ -75,7 +76,7 @@ Arayüz Türkçe, İngilizce, Almanca, İtalyanca, Fransızca, İspanyolca ve Po
 | Ctrl+N | Yeni not |
 | Ctrl+S | Kaydet |
 | Ctrl+O | İçe aktar (.md .txt .sql .json) |
-| Ctrl+E | Notu dışa aktar (.md .txt .sql .json) |
+| Ctrl+E | Notu dışa aktar (.md .txt .sql .json .html) |
 | Ctrl+P veya F5 | Önizleme / düzenleme |
 | Ctrl+V | Yapıştır (biçimli metni Markdown'a çevirir) |
 | Ctrl+Shift+V | Düz metin olarak yapıştır |

@@ -4,7 +4,7 @@ WINDRES  = x86_64-w64-mingw32-windres
 
 CXXFLAGS = -O2 -std=c++17 -municode -DUNICODE -D_UNICODE -finput-charset=UTF-8 -Wall -Wno-missing-field-initializers
 LDFLAGS  = -mwindows -municode -static -s
-LIBS     = -lcomctl32 -lcomdlg32 -lshell32 -lole32 -luxtheme -luuid -lbcrypt -lcrypt32 -ldwmapi -ladvapi32 -lgdi32 -luser32
+LIBS     = -lcomctl32 -lcomdlg32 -lshell32 -lole32 -luxtheme -luuid -lbcrypt -lcrypt32 -ldwmapi -ladvapi32 -lwininet -lgdi32 -luser32
 
 TARGET = CellaTabula.exe
 

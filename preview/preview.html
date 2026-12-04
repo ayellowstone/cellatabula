@@ -172,15 +172,16 @@ img{max-width:100%;border-radius:8px}
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function slug(t){ return t.toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/\s+/g,'-'); }
 
-  function enhance(){
+  // exp: HTML dışa aktarma için; düğme ve olay dinleyicisi eklenmez
+  function enhance(R, exp){
     var used = {};
-    root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function(h){
+    R.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function(h){
       var s = slug(h.textContent) || 'baslik';
       if (used[s]) { used[s]++; s += '-' + used[s]; } else used[s] = 1;
       h.id = s;
     });
     var fmtIdx = 0;
-    root.querySelectorAll('pre > code').forEach(function(code){
+    R.querySelectorAll('pre > code').forEach(function(code){
       var pre = code.parentElement;
       var m = /language-([\w+#.-]+)/.exec(code.className || '');
       var lang = m ? m[1] : '';
@@ -230,6 +231,7 @@ img{max-width:100%;border-radius:8px}
         setTimeout(function(){ b.textContent = L.copy; b.classList.remove('ok'); }, 1600);
       });
       head.appendChild(l);
+      if (exp) { pre.replaceWith(wrap); wrap.appendChild(head); wrap.appendChild(pre); return; }
       var lc = lang.toLowerCase();
       if (JSONL.indexOf(lc) >= 0 || SQLL.indexOf(lc) >= 0) {
         var fi = fmtIdx++;
@@ -240,14 +242,15 @@ img{max-width:100%;border-radius:8px}
       } else head.appendChild(b);
       pre.replaceWith(wrap); wrap.appendChild(head); wrap.appendChild(pre);
     });
-    root.querySelectorAll('table').forEach(function(t){
+    R.querySelectorAll('table').forEach(function(t){
       var w = document.createElement('div'); w.className = 'table';
       t.replaceWith(w); w.appendChild(t);
     });
-    root.querySelectorAll('input[type=checkbox]').forEach(function(cb, i){
-      cb.disabled = false;
+    R.querySelectorAll('input[type=checkbox]').forEach(function(cb, i){
+      cb.disabled = !!exp;
       var li = cb.closest('li');
       if (li) { li.classList.add('task'); if (cb.checked) li.classList.add('done'); }
+      if (exp) return;
       cb.addEventListener('change', function(){
         if (li) li.classList.toggle('done', cb.checked);
         post('task\n' + i);
@@ -461,9 +464,37 @@ img{max-width:100%;border-radius:8px}
   addbtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
   addbtn.addEventListener('click', function () { var x = selAnchor(); hideAdd(); sendAdd(x); });
 
+  // Notu tek başına açılabilen bir HTML belgesine çevirir (betik yok, kenar notları yok).
+  // Dış görseller "ctimg:N" ile işaretlenir; uygulama bunları indirip gömer.
+  function exportHtml(d){
+    var box = document.createElement('div');
+    box.innerHTML = (d.md && d.md.trim()) ? DOMPurify.sanitize(marked.parse(d.md)) : '';
+    enhance(box, true);
+    var urls = [], idx = {};
+    box.querySelectorAll('img').forEach(function(im){
+      im.removeAttribute('srcset');
+      var s = im.getAttribute('src') || '';
+      if (/^https?:\/\/[^\s]+$/i.test(s)) {
+        if (!Object.prototype.hasOwnProperty.call(idx, s)) { idx[s] = urls.length; urls.push(s); }
+        im.setAttribute('src', 'ctimg:' + idx[s]);
+      }
+    });
+    box.querySelectorAll('source').forEach(function(x){ x.remove(); });
+    var css = document.querySelector('style').textContent +
+      '#doc{max-width:60rem;margin:0 auto}li.task input{cursor:default}' +
+      '@media print{#doc{padding:0}pre{white-space:pre-wrap}}';
+    var out = '<!doctype html>\n<html lang="' + esc(d.lang || '') + '"' + (d.theme ? ' data-theme="' + esc(d.theme) + '"' : '') + '>\n<head>\n' +
+      '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https: http:">\n' +
+      '<meta name="generator" content="Cella Tabula">\n<title>' + esc(d.title || '') + '</title>\n<style>' + css + '</style>\n</head>\n<body>\n' +
+      '<div id="wrap"><main id="doc">\n' + box.innerHTML + '\n</main></div>\n</body>\n</html>\n';
+    post(('exphtml\n' + urls.length + '\n' + (urls.length ? urls.join('\n') + '\n' : '') + out).replace(/\x1f/g, ''));
+  }
+
   function render(d){
     if (d.cmd) {
       if (d.cmd === 'addsel') sendAdd(selAnchor());
+      if (d.cmd === 'export') exportHtml(d);
       return;
     }
     if (d.i18n) L = d.i18n;
@@ -483,7 +514,7 @@ img{max-width:100%;border-radius:8px}
       if (!d.md || !d.md.trim()) html += '<p class="empty">' + esc(L.empty) + '</p>';
       else html += DOMPurify.sanitize(marked.parse(d.md));
       root.innerHTML = html;
-      enhance();
+      enhance(root, false);
       if (d.side) highlight(); else marks = {};
       root.querySelectorAll('img').forEach(function (im) { im.addEventListener('load', layoutCards); });
     }
