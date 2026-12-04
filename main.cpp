@@ -4256,7 +4256,7 @@ static void Layout() {
     SendMessageW(g_hStatus, WM_SIZE, 0, 0);
     RECT sr; GetWindowRect(g_hStatus, &sr);
     int sh = sr.bottom - sr.top;
-    int parts[3] = { S(200), S(290), -1 };
+    int parts[3] = { S(200), S(380), -1 };   // ortadaki: not sayısı ve açık notun türü
     SendMessageW(g_hStatus, SB_SETPARTS, 3, (LPARAM)parts);
 
     int m = S(10), rowH = S(30), btnH = S(30), gap = S(8);
@@ -4979,14 +4979,55 @@ static void ShowFindDialog() {
     SendMessageW(e, EM_SETSEL, 0, -1);
 }
 
+static int g_kindMenuW = 0;
+static void MeasureKindItem(MEASUREITEMSTRUCT* mi) {
+    mi->itemHeight = S(30);
+    mi->itemWidth = std::max(S(140), g_kindMenuW - GetSystemMetrics(SM_CXMENUCHECK));
+}
+static void DrawKindItem(const DRAWITEMSTRUCT* d) {
+    int k = (int)d->itemData;
+    bool sel = (d->itemState & ODS_SELECTED) != 0;
+    RECT rc = d->rcItem;
+    FillRect(d->hDC, &rc, g_brPanel);
+    if (sel) {
+        RECT h = rc; InflateRect(&h, -S(3), -S(2));
+        HBRUSH hb = CreateSolidBrush(g_pal.hot);
+        HPEN pn = CreatePen(PS_SOLID, 1, g_pal.line);
+        HGDIOBJ ob = SelectObject(d->hDC, hb), op = SelectObject(d->hDC, pn);
+        RoundRect(d->hDC, h.left, h.top, h.right, h.bottom, S(8), S(8));
+        SelectObject(d->hDC, ob); SelectObject(d->hDC, op);
+        DeleteObject(hb); DeleteObject(pn);
+        RECT bar = { h.left + S(5), h.top + S(6), h.left + S(8), h.bottom - S(6) };   // seçili satırda altın şerit
+        HBRUSH ab = CreateSolidBrush(g_pal.accent); FillRect(d->hDC, &bar, ab); DeleteObject(ab);
+    }
+    SetBkMode(d->hDC, TRANSPARENT);
+    SetTextColor(d->hDC, g_pal.ink);
+    HGDIOBJ of = SelectObject(d->hDC, g_fontUI);
+    std::wstring t = KindName(k);
+    RECT tr = rc; tr.left += S(18);
+    DrawTextW(d->hDC, t.c_str(), -1, &tr, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    if (k == NK_MD) {   // varsayılan
+        SetTextColor(d->hDC, g_pal.muted);
+        RECT vr = rc; vr.right -= S(12);
+        DrawTextW(d->hDC, L"Enter", -1, &vr, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+    }
+    SelectObject(d->hDC, of);
+}
+
 // Yeni not: türünü sor (Markdown varsayılan, Enter ile seçilir)
 static int AskNewNoteKind() {
+    // Uygulamanın renkleriyle kendimiz çiziyoruz (WM_MEASUREITEM / WM_DRAWITEM, ODT_MENU)
     HMENU m = CreatePopupMenu();
-    for (int k = 0; k < NK_COUNT; k++) AppendMenuW(m, MF_STRING, 1 + k, KindName(k, true).c_str());
-    SetMenuDefaultItem(m, 1, FALSE);
+    for (int k = 0; k < NK_COUNT; k++) AppendMenuW(m, MF_OWNERDRAW, 1 + k, (LPCWSTR)(INT_PTR)k);
+    MENUINFO mi = { sizeof(mi) };
+    mi.fMask = MIM_BACKGROUND; mi.hbrBack = g_brPanel;
+    SetMenuInfo(m, &mi);
+    // Düğmenin üstünde, onunla aynı genişlikte açılır; düğmeyi ve durum çubuğunu örtmez
     RECT r; GetWindowRect(g_hBtnNew, &r);
+    g_kindMenuW = r.right - r.left;
     PostMessageW(g_hwnd, WM_KEYDOWN, VK_DOWN, 0);   // ilk seçenek (Markdown) seçili gelsin
-    int c = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_hwnd, NULL);
+    int c = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_BOTTOMALIGN | TPM_VERNEGANIMATION,
+                                r.left, r.top - S(4), 0, g_hwnd, NULL);
     DestroyMenu(m);
     return c >= 1 && c <= NK_COUNT ? c - 1 : -1;
 }
@@ -5104,6 +5145,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         DRAWITEMSTRUCT* di = (DRAWITEMSTRUCT*)lParam;
         if (di->CtlType == ODT_BUTTON) { DrawOwnerButton(di); return TRUE; }
         if (di->hwndItem == g_hStatus) { DrawStatusPart(di); return TRUE; }
+        if (di->CtlType == ODT_MENU) { DrawKindItem(di); return TRUE; }
+        break;
+    }
+    case WM_MEASUREITEM: {
+        MEASUREITEMSTRUCT* mi = (MEASUREITEMSTRUCT*)lParam;
+        if (mi->CtlType == ODT_MENU) { MeasureKindItem(mi); return TRUE; }
         break;
     }
     case WM_UAHDRAWMENU:
