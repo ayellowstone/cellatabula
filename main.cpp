@@ -2868,6 +2868,16 @@ static void StartHtmlExport(const Note& n, const std::wstring& path) {
 //  kenar notları ve düğmeler gizli) WebView2'nin PrintToPdf'i ile basılır.
 // ---------------------------------------------------------------------
 static std::wstring g_pdfPath, g_pdfTitle;
+
+// WebView2'nin boş alan rengi (sayfanın boyamadığı yer, PDF'te kenar boşlukları)
+static void WvSetBackground(COLORREF c) {
+    ICoreWebView2Controller2* c2 = nullptr;
+    if (g_wvCtl && SUCCEEDED(g_wvCtl->QueryInterface(IID_WvController2, (void**)&c2)) && c2) {
+        WvColor bg = { 255, GetRValue(c), GetGValue(c), GetBValue(c) };
+        c2->put_DefaultBackgroundColor(bg);
+        c2->Release();
+    }
+}
 static bool g_pdfBusy = false;
 
 static bool PdfExportAvailable() {
@@ -2893,6 +2903,7 @@ static void StartPdfExport(const Note& n, const std::wstring& path) {
 
 static void PdfDone(bool ok) {
     g_pdfBusy = false;
+    WvSetBackground(g_pal.edit);
     g_pdfPath.clear();
     WvRender();   // önizlemeyi eski hâline getir
     if (!ok) MessageBoxW(g_hwnd, T(L"PDF oluşturulamadı."), APP_NAME, MB_ICONERROR);
@@ -2905,21 +2916,23 @@ static void PrintPdfNow() {
     ICoreWebView2PrintSettings* ps = nullptr;
     if (!g_wv || FAILED(g_wv->QueryInterface(IID_WvWebView7, (void**)&w7)) || !w7) { PdfDone(false); return; }
     if (g_wvEnv6 && SUCCEEDED(g_wvEnv6->CreatePrintSettings(&ps)) && ps) {
-        ps->put_Orientation(0);                 // dikey
+        // Edge'in yazdır penceresindeki ayarlar: A4, dikey, varsayılan kenar (1 cm),
+        // %66 ölçek, üst/alt bilgi yok, arka plan grafikleri açık
+        ps->put_Orientation(0);
         ps->put_PageWidth(8.27);                // A4 (inç)
         ps->put_PageHeight(11.69);
-        ps->put_MarginTop(0.6);  ps->put_MarginBottom(0.6);
-        ps->put_MarginLeft(0.6); ps->put_MarginRight(0.6);
-        ps->put_ShouldPrintBackgrounds(TRUE);   // kod bloğu ve tablo başlığı zemini
+        ps->put_MarginTop(0.4);  ps->put_MarginBottom(0.4);
+        ps->put_MarginLeft(0.4); ps->put_MarginRight(0.4);
+        ps->put_ScaleFactor(0.66);
+        ps->put_ShouldPrintBackgrounds(TRUE);
         ps->put_ShouldPrintSelectionOnly(FALSE);
-        ps->put_ShouldPrintHeaderAndFooter(TRUE);   // üstte başlık, altta sayfa numarası
-        ps->put_HeaderTitle(g_pdfTitle.c_str());
-        ps->put_FooterUri(L"");                 // adres gösterilmesin
+        ps->put_ShouldPrintHeaderAndFooter(FALSE);
     }
     PrintToPdfH* h = new PrintToPdfH([](HRESULT hr, BOOL ok) -> HRESULT {
         PdfDone(SUCCEEDED(hr) && ok);
         return S_OK;
     });
+    WvSetBackground(RGB(255, 255, 255));   // kenar boşlukları beyaz olsun
     HRESULT hr = w7->PrintToPdf(g_pdfPath.c_str(), ps, h);
     h->Release();
     if (ps) ps->Release();
