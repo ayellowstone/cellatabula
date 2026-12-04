@@ -135,7 +135,8 @@ enum {
     IDM_CHPASS, IDM_AUTOSTART, IDM_ASSOC, IDM_OPENDIR, IDM_ABOUT, IDM_TRAY_OPEN, IDM_RECOVERY, IDM_NOPASS,
     IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE, IDM_FINDDLG, IDM_FINDNEXT, IDM_FINDPREV,
     IDM_LANG_BASE = 3200,  // 3200..3206 diller
-    IDM_THEME_BASE = 3300  // 3300..3303 temalar
+    IDM_THEME_BASE = 3300, // 3300..3303 temalar
+    IDM_KIND_BASE = 3400   // 3400..3404 not türü
 };
 enum { TIMER_CHECK = 1, TIMER_SAVE = 2 };
 
@@ -163,7 +164,23 @@ struct Note {
     bool         notified = false;
     uint64_t     created = 0, modified = 0;
     std::vector<Margin> margins;
+    int          kind = 0;         // NK_* : notun türü
 };
+// Not türleri. Markdown varsayılandır; diğerleri önizlemede olduğu gibi gösterilir.
+enum { NK_MD, NK_TXT, NK_HTML, NK_SQL, NK_JSON, NK_COUNT };
+static std::wstring KindName(int k, bool menu = false) {
+    switch (k) {
+    case NK_TXT:  return menu ? T(L"&Düz metin") : T(L"Düz metin");
+    case NK_HTML: return menu ? L"&HTML" : L"HTML";
+    case NK_SQL:  return menu ? L"&SQL" : L"SQL";
+    case NK_JSON: return menu ? L"&JSON" : L"JSON";
+    }
+    return menu ? L"&Markdown" : L"Markdown";
+}
+static const wchar_t* KindCode(int k) {
+    static const wchar_t* c[NK_COUNT] = { L"md", L"txt", L"html", L"sql", L"json" };
+    return k >= 0 && k < NK_COUNT ? c[k] : L"md";
+}
 
 static HINSTANCE g_hInst;
 static HWND g_hFind = NULL;   // Bul penceresi (kalıcı olmayan)
@@ -585,7 +602,10 @@ struct Reader {
 static std::vector<BYTE> Serialize() {
     Writer w;
     const char* mg = "KNDP"; w.b.insert(w.b.end(), mg, mg + 4);
-    w.u32(2);   // 2: Marginalia eklendi
+    // 2: Marginalia, 3: not türü. Tür kullanılmıyorsa v2 yazılır ki eski sürümler de açabilsin.
+    bool anyKind = false;
+    for (const Note& n : g_notes) if (n.kind != NK_MD) anyKind = true;
+    w.u32(anyKind ? 3 : 2);
     w.u32((uint32_t)g_notes.size());
     for (const Note& n : g_notes) {
         w.str(n.title); w.str(n.body);
@@ -596,6 +616,7 @@ static std::vector<BYTE> Serialize() {
             w.str(m.quote); w.str(m.prefix); w.str(m.suffix); w.str(m.text);
             w.u32(m.id); w.u32(m.offset); w.u64(m.created); w.u64(m.modified); w.u8(m.resolved ? 1 : 0);
         }
+        if (anyKind) w.u8((BYTE)n.kind);
     }
     return w.b;
 }
@@ -604,7 +625,7 @@ static bool Deserialize(const std::vector<BYTE>& d, std::vector<Note>& out) {
     Reader r{ d.data(), d.size() };
     r.i = 4;
     uint32_t ver = r.u32();
-    if (ver != 1 && ver != 2) return false;
+    if (ver < 1 || ver > 3) return false;
     uint32_t cnt = r.u32();
     if (cnt > d.size()) return false;
     for (uint32_t k = 0; k < cnt; k++) {
@@ -622,6 +643,7 @@ static bool Deserialize(const std::vector<BYTE>& d, std::vector<Note>& out) {
                 n.margins.push_back(m);
             }
         }
+        if (ver >= 3) { n.kind = r.u8(); if (n.kind < 0 || n.kind >= NK_COUNT) n.kind = NK_MD; }
         if (!r.ok) return false;
         n.id = g_nextId++;
         out.push_back(n);
@@ -1375,6 +1397,7 @@ static void LoadNote(int id) {
     g_marginsPinned = false;
     if (g_hwnd) Layout();
     PreviewRefresh();
+    UpdateStatus();   // durum çubuğunda notun türü
 }
 
 static void SelectNoteInList(int id) {
@@ -1404,11 +1427,11 @@ static void MarkDirty() {
 
 static void SetPreview(bool on);
 
-static int NewNote(const std::wstring& title, const std::wstring& body, bool hasDue, uint64_t due) {
+static int NewNote(const std::wstring& title, const std::wstring& body, bool hasDue, uint64_t due, int kind = NK_MD) {
     CommitCurrent();
     Note n;
     n.id = g_nextId++;
-    n.title = title; n.body = body;
+    n.title = title; n.body = body; n.kind = kind;
     n.created = n.modified = NowFT();
     n.hasDue = hasDue; n.due = hasDue ? RoundToMinute(due) : 0;
     n.notified = hasDue && n.due <= NowFT();
@@ -1487,6 +1510,7 @@ static bool ImportFile(const std::wstring& path) {
     }
     std::wstring body = NormalizeNewlines(DecodeText(d));
     std::wstring title; bool has = false; uint64_t due = 0;
+    int kind = NK_MD;
     std::wstring ext;
     {
         std::wstring fn = path.substr(path.find_last_of(L"\\/") == std::wstring::npos ? 0 : path.find_last_of(L"\\/") + 1);
@@ -1501,6 +1525,7 @@ static bool ImportFile(const std::wstring& path) {
         title = FileStem(path) + ext;
     } else if (ext == L".txt") {
         title = FileStem(path);
+        kind = NK_TXT;
     } else {
         ParseFrontMatter(body, title, has, due);
     }
@@ -1518,7 +1543,7 @@ static bool ImportFile(const std::wstring& path) {
     // Aynı not zaten varsa yenisini ekleme, onu aç
     for (const Note& n : g_notes)
         if (n.title == title && n.body == body) { OpenNote(n.id); SetPreview(true); return true; }
-    NewNote(title, body, has, due);
+    NewNote(title, body, has, due, kind);
     SetPreview(true);   // dosyadan açılan not önizlemede gösterilir
     return true;
 }
@@ -1531,7 +1556,12 @@ static std::string NoteToMd(const Note& n) {
         for (wchar_t c : t) { if (c == L'"' || c == L'\\') esc += L'\\'; esc += c; }
         s += L"---\r\ntitle: \"" + esc + L"\"\r\ndue: " + FormatISO(n.due) + L"\r\n---\r\n\r\n";
     }
-    s += n.body;
+    if (n.kind == NK_SQL || n.kind == NK_JSON) {
+        std::wstring b = n.body;
+        while (!b.empty() && (b.back() == L'\n' || b.back() == L'\r')) b.pop_back();
+        std::wstring fence = b.find(L"```") != std::wstring::npos ? L"````" : L"```";
+        s += fence + KindCode(n.kind) + L"\r\n" + b + L"\r\n" + fence + L"\r\n";
+    } else s += n.body;
     return ToUtf8(s);
 }
 
@@ -1604,7 +1634,8 @@ static void ExportCurrent() {
     CommitCurrent();
     Note* n = FindNote(g_curId);
     if (!n) return;
-    std::wstring kind = NoteCodeKind(n->body);
+    std::wstring kind = n->kind == NK_SQL ? L"sql" : n->kind == NK_JSON ? L"json" : n->kind == NK_TXT ? L"txt"
+                      : n->kind == NK_MD ? NoteCodeKind(n->body) : L"";
     std::wstring base = SanitizeFileName(DisplayTitle(*n));
     // Başlık zaten uzantı taşıyorsa (ör. "rapor.sql") tekrar eklenmesin
     for (const wchar_t* e : { L".sql", L".json", L".md", L".txt", L".html" }) {
@@ -1622,7 +1653,7 @@ static void ExportCurrent() {
                        T(L"SQL dosyaları") + L" (*.sql)" + L'\0' + L"*.sql" + L'\0' +
                        T(L"JSON dosyaları") + L" (*.json)" + L'\0' + L"*.json" + L'\0' + L'\0';
     ofn.lpstrFilter = flt.c_str();
-    ofn.nFilterIndex = kind == L"sql" ? 3 : kind == L"json" ? 4 : 1;
+    ofn.nFilterIndex = kind == L"sql" ? 3 : kind == L"json" ? 4 : kind == L"txt" ? 2 : 1;
     ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
     ofn.lpstrDefExt = defExt.c_str();
     ofn.lpstrTitle = T(L"Notu dışa aktar");
@@ -1896,6 +1927,8 @@ static bool IsTableSep(const std::wstring& t) {
 
 static void RenderPreview() {
     std::wstring text = GetText(g_hBody);
+    if (const Note* cn = FindNote(g_curId))
+        if (cn->kind != NK_MD && cn->kind != NK_HTML) text = L"```\n" + text + L"\n```";   // olduğu gibi göster
     SendMessageW(g_hPrev, WM_SETREDRAW, FALSE, 0);
     SendMessageW(g_hPrev, EM_SETREADONLY, FALSE, 0);
     SetWindowTextW(g_hPrev, L"");
@@ -2547,7 +2580,8 @@ static void WvRender() {
     std::wstring md = GetText(g_hBody);
     bool late = n && n->hasDue && n->due <= NowFT();
     std::wstring j = L"{\"id\":" + std::to_wstring(g_curId) +
-                     L",\"md\":\"" + JsonEsc(md) +
+                     L",\"kind\":\"" + KindCode(n ? n->kind : NK_MD) +
+                     L"\",\"md\":\"" + JsonEsc(md) +
                      L"\",\"due\":\"" + (n && n->hasDue ? FormatFT(n->due) : std::wstring()) +
                      L"\",\"overdue\":" + (late ? L"true" : L"false") +
                      L",\"i18n\":{\"copy\":\"" + JsonEsc(T(L"Kopyala")) +
@@ -2722,7 +2756,9 @@ static void FormatCommand(bool sql) {
 }
 // Önizlemedeki "Biçimlendir" düğmesi: json/sql bloklarından index'inci olanı biçimlendirir
 static void FormatBlockAt(int index) {
-    if (!FindNote(g_curId) || index < 0) return;
+    Note* cur = FindNote(g_curId);
+    if (!cur || index < 0) return;
+    if (cur->kind == NK_SQL || cur->kind == NK_JSON) { FormatCommand(cur->kind == NK_SQL); return; }
     std::wstring body = GetText(g_hBody);
     int k = 0;
     for (const FenceBlock& f : FindFences(body)) {
@@ -2819,7 +2855,7 @@ static void StartHtmlExport(const Note& n, const std::wstring& path) {
     }
     static const wchar_t* LC[LNG_COUNT] = { L"tr", L"en", L"de", L"it", L"fr", L"es", L"pt" };
     g_htmlExportPath = path;
-    std::wstring j = L"{\"cmd\":\"export\",\"md\":\"" + JsonEsc(n.body) +
+    std::wstring j = std::wstring(L"{\"cmd\":\"export\",\"kind\":\"") + KindCode(n.kind) + L"\",\"md\":\"" + JsonEsc(n.body) +
                      L"\",\"title\":\"" + JsonEsc(DisplayTitle(n)) +
                      L"\",\"theme\":\"" + g_pal.css +
                      L"\",\"lang\":\"" + LC[g_lang] +
@@ -2848,7 +2884,7 @@ static void StartPdfExport(const Note& n, const std::wstring& path) {
     g_pdfPath = path;
     g_pdfTitle = DisplayTitle(n);
     bool late = n.hasDue && n.due <= NowFT();
-    std::wstring j = L"{\"cmd\":\"print\",\"md\":\"" + JsonEsc(n.body) +
+    std::wstring j = std::wstring(L"{\"cmd\":\"print\",\"kind\":\"") + KindCode(n.kind) + L"\",\"md\":\"" + JsonEsc(n.body) +
                      L"\",\"due\":\"" + (n.hasDue ? FormatFT(n.due) : std::wstring()) +
                      L"\",\"overdue\":" + (late ? L"true" : L"false") + L"}";
     g_wv->PostWebMessageAsJson(j.c_str());
@@ -3650,6 +3686,7 @@ static bool HtmlHasStructure(const std::wstring& html) {
 }
 
 static void PasteIntoBody(bool plainOnly) {
+    if (const Note* cn = FindNote(g_curId)) if (cn->kind != NK_MD) plainOnly = true;   // yalnız Markdown notları dönüştürülür
     std::wstring plain = ClipboardPlain();
     std::wstring ins;
     if (!plainOnly && !LooksLikeMarkdown(plain)) {
@@ -3703,6 +3740,7 @@ static void UpdateStatus() {
     if (!g_hStatus) return;
     std::wstring s0 = g_saveError ? T(L"Kaydetme hatası!") : (g_dirty ? T(L"Kaydediliyor...") : T(L"Kaydedildi (şifreli)"));
     std::wstring s1 = Fmt(T(L"%1 not"), std::to_wstring(g_notes.size()));
+    if (const Note* cn = FindNote(g_curId)) s1 += L"  \x00b7  " + KindName(cn->kind);
     const Note* nx = nullptr;
     for (const Note& n : g_notes)
         if (n.hasDue && !n.notified && (!nx || n.due < nx->due)) nx = &n;
@@ -4312,6 +4350,10 @@ static HMENU BuildMenu() {
     AppendMenuW(e, MF_STRING, IDM_FINDNEXT, T(L"So&nrakini bul\tF3"));
     AppendMenuW(e, MF_STRING, IDM_FINDPREV, T(L"Ö&ncekini bul\tShift+F3"));
     AppendMenuW(e, MF_STRING, IDM_FIND, T(L"&Notlarda ara\tCtrl+Shift+F"));
+    AppendMenuW(e, MF_SEPARATOR, 0, NULL);
+    HMENU km = CreatePopupMenu();
+    for (int k = 0; k < NK_COUNT; k++) AppendMenuW(km, MF_STRING, IDM_KIND_BASE + k, KindName(k, true).c_str());
+    AppendMenuW(e, MF_POPUP, (UINT_PTR)km, T(L"Not &türü"));
     AppendMenuW(e, MF_SEPARATOR, 0, NULL);
     AppendMenuW(e, MF_STRING, IDM_DELETE, T(L"Notu &sil..."));
     AppendMenuW(bar, MF_POPUP, (UINT_PTR)e, T(L"Dü&zen"));
@@ -4924,6 +4966,28 @@ static void ShowFindDialog() {
     SendMessageW(e, EM_SETSEL, 0, -1);
 }
 
+// Yeni not: türünü sor (Markdown varsayılan, Enter ile seçilir)
+static int AskNewNoteKind() {
+    HMENU m = CreatePopupMenu();
+    for (int k = 0; k < NK_COUNT; k++) AppendMenuW(m, MF_STRING, 1 + k, KindName(k, true).c_str());
+    SetMenuDefaultItem(m, 1, FALSE);
+    RECT r; GetWindowRect(g_hBtnNew, &r);
+    PostMessageW(g_hwnd, WM_KEYDOWN, VK_DOWN, 0);   // ilk seçenek (Markdown) seçili gelsin
+    int c = (int)TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_hwnd, NULL);
+    DestroyMenu(m);
+    return c >= 1 && c <= NK_COUNT ? c - 1 : -1;
+}
+
+// Açık notun türünü değiştir (metin aynen kalır, yalnız gösterim ve dışa aktarma değişir)
+static void SetNoteKind(int k) {
+    Note* n = FindNote(g_curId);
+    if (!n || k < 0 || k >= NK_COUNT || n->kind == k) return;
+    CommitCurrent();
+    n->kind = k;
+    MarkDirty();
+    PreviewRefresh();
+}
+
 static void CloseFindDialog() {
     if (!g_hFind) return;
     FindReadOptions();
@@ -5065,6 +5129,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         CheckMenuItem(m, IDM_AUTOSTART, MF_BYCOMMAND | (IsAutoStart() ? MF_CHECKED : MF_UNCHECKED));
         CheckMenuItem(m, IDM_NOPASS, MF_BYCOMMAND | (g_ks.noPw ? MF_CHECKED : MF_UNCHECKED));
         CheckMenuRadioItem(m, IDM_LANG_BASE, IDM_LANG_BASE + LNG_COUNT - 1, IDM_LANG_BASE + g_lang, MF_BYCOMMAND);
+        if (const Note* cn = FindNote(g_curId))
+            CheckMenuRadioItem(m, IDM_KIND_BASE, IDM_KIND_BASE + NK_COUNT - 1, IDM_KIND_BASE + cn->kind, MF_BYCOMMAND);
+        for (int k = 0; k < NK_COUNT; k++)
+            EnableMenuItem(m, IDM_KIND_BASE + k, MF_BYCOMMAND | (FindNote(g_curId) ? MF_ENABLED : MF_GRAYED));
         ModifyMenuW(m, IDM_CHPASS, MF_BYCOMMAND | MF_STRING, IDM_CHPASS, g_ks.noPw ? T(L"Şifre &koy...") : T(L"Şifreyi &değiştir..."));
         CheckMenuItem(m, IDM_PREVIEW, MF_BYCOMMAND | (g_preview ? MF_CHECKED : MF_UNCHECKED));
         CheckMenuItem(m, IDM_MTOGGLE, MF_BYCOMMAND | (SideVisible() ? MF_CHECKED : MF_UNCHECKED));
@@ -5216,12 +5284,19 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (on) SetFocus(g_hDue);
             }
             return 0;
-        case IDC_BTNNEW: case IDM_NEW:
+        case IDM_KIND_BASE + NK_MD: case IDM_KIND_BASE + NK_TXT: case IDM_KIND_BASE + NK_HTML:
+        case IDM_KIND_BASE + NK_SQL: case IDM_KIND_BASE + NK_JSON:
+            SetNoteKind(id - IDM_KIND_BASE);
+            return 0;
+        case IDC_BTNNEW: case IDM_NEW: {
+            int k = AskNewNoteKind();
+            if (k < 0) return 0;
             if (g_preview) SetPreview(false);
-            NewNote(T(L"Yeni not"), L"", false, 0);
+            NewNote(T(L"Yeni not"), L"", false, 0, k);
             SetFocus(g_hTitle);
             SendMessageW(g_hTitle, EM_SETSEL, 0, -1);
             return 0;
+        }
         case IDC_BTNDEL: case IDM_DELETE:
             DeleteCurrent();
             return 0;

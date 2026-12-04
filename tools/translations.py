@@ -475,6 +475,7 @@ T = {'\n\nBu anahtarı kâğıda yazın ya da güvenli bir yerde saklayın. Şif
  '&Açık': ['&Light', '&Hell', '&Chiaro', '&Clair', '&Claro', '&Claro'],
  '&Bul...\tCtrl+F': ['&Find...\tCtrl+F', '&Suchen...\tStrg+F', '&Trova...\tCtrl+F', '&Rechercher...\tCtrl+F', '&Buscar...\tCtrl+F', '&Localizar...\tCtrl+F'],
  '&Dosya': ['&File', '&Datei', '&File', '&Fichier', '&Archivo', '&Ficheiro'],
+ '&Düz metin': ['&Plain text', '&Nur Text', '&Testo semplice', 'Texte &brut', '&Texto sin formato', '&Texto simples'],
  '&Düz metin olarak yapıştır\tCtrl+Shift+V': ['Paste as plain &text\tCtrl+Shift+V',
                                               'Als &Nur-Text einfügen\tStrg+Umschalt+V',
                                               'Incolla come &testo semplice\tCtrl+Maiusc+V',
@@ -1593,6 +1594,7 @@ T = {'\n\nBu anahtarı kâğıda yazın ya da güvenli bir yerde saklayın. Şif
                                        'El archivo es demasiado grande (máximo 32 MB).',
                                        'O ficheiro é demasiado grande (máximo 32 MB).'],
  'Dü&zen': ['&Edit', '&Bearbeiten', '&Modifica', '&Édition', '&Edición', '&Editar'],
+ 'Düz metin': ['Plain text', 'Nur Text', 'Testo semplice', 'Texte brut', 'Texto sin formato', 'Texto simples'],
  'Düzenle': ['Edit', 'Bearbeiten', 'Modifica', 'Modifier', 'Editar', 'Editar'],
  'Dışa aktarılacak not yok.': ['There are no notes to export.',
                                'Keine Notizen zum Exportieren.',
@@ -2119,6 +2121,7 @@ T = {'\n\nBu anahtarı kâğıda yazın ya da güvenli bir yerde saklayın. Şif
                              'Introduce tu contraseña actual.',
                              'Introduza a sua palavra-passe atual.'],
  'Not': ['Note', 'Notiz', 'Nota', 'Note', 'Nota', 'Nota'],
+ 'Not &türü': ['Note &type', 'Notiz&typ', '&Tipo di nota', '&Type de note', '&Tipo de nota', '&Tipo de nota'],
  'Not başlığı': ['Note title', 'Notiztitel', 'Titolo della nota', 'Titre de la note', 'Título de la nota', 'Título da nota'],
  'Not dosyası bulunamadı, ancak bir yedek dosyası var.\n\nEvet: Yedekten devam et.\nHayır: Yedeği arşive taşı ve yeni bir defterle başla.': ['The notes file was not found, but there is a backup.\n'
                                                                                                                                              '\n'

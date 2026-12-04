@@ -52,7 +52,8 @@ body.has-side #wrap{grid-template-columns:minmax(0,1fr) 320px}
 body.side-only #doc{display:none}
 body.side-only #wrap{grid-template-columns:minmax(0,1fr)}
 #doc{min-width:0;padding:30px 44px 100px;overflow-wrap:break-word}
-#doc>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,hr,.meta,dl,.empty){max-width:52rem}
+#doc>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,hr,.meta,dl,.empty,.plain){max-width:52rem}
+.plain{white-space:pre-wrap;overflow-wrap:anywhere}
 /* Marginalia */
 #side{display:none;position:relative;border-left:1px solid var(--line);background:var(--panel);padding:0 14px 80px;font-family:"Segoe UI",system-ui,sans-serif}
 body.has-side #side,body.side-only #side{display:block}
@@ -189,7 +190,15 @@ img{max-width:100%;border-radius:8px}
 (function(){
   var post = function(m){ try { window.chrome.webview.postMessage(m); } catch(e){} };
   var root = document.getElementById('doc');
-  var curId = null;
+  var curId = null, curKind = 'md';
+  // Notun türüne göre içerik: md -> Markdown, html -> temizlenmiş HTML, txt -> olduğu gibi, sql/json -> kod
+  function bodyHtml(d){
+    var md = d.md || '', k = d.kind || 'md';
+    if (k === 'txt') return '<div class="plain">' + esc(md) + '</div>';
+    if (k === 'sql' || k === 'json') return '<pre><code class="language-' + k + '">' + esc(md.replace(/\s+$/, '')) + '</code></pre>';
+    if (k === 'html') return DOMPurify.sanitize(md);
+    return DOMPurify.sanitize(marked.parse(md));
+  }
   var L = { copy: 'Kopyala', copied: 'Kopyalandı', rem: 'Hatırlatma', empty: 'Bu not henüz boş.', code: 'kod', fmt: 'Biçimlendir' };
   var JSONL = ['json','jsonc','json5','geojson'];
   var SQLL = ['sql','mysql','pgsql','postgresql','postgres','tsql','plsql','sqlite','mssql','mariadb'];
@@ -273,10 +282,11 @@ img{max-width:100%;border-radius:8px}
       t.replaceWith(w); w.appendChild(t);
     });
     R.querySelectorAll('input[type=checkbox]').forEach(function(cb, i){
-      cb.disabled = !!exp;
+      var ro = exp || curKind !== 'md';   // yalnız Markdown notlarında kutu nota yazılır
+      cb.disabled = ro;
       var li = cb.closest('li');
       if (li) { li.classList.add('task'); if (cb.checked) li.classList.add('done'); }
-      if (exp) return;
+      if (ro) return;
       cb.addEventListener('change', function(){
         if (li) li.classList.toggle('done', cb.checked);
         post('task\n' + i);
@@ -494,7 +504,8 @@ img{max-width:100%;border-radius:8px}
   // Dış görseller "ctimg:N" ile işaretlenir; uygulama bunları indirip gömer.
   function exportHtml(d){
     var box = document.createElement('div');
-    box.innerHTML = (d.md && d.md.trim()) ? DOMPurify.sanitize(marked.parse(d.md)) : '';
+    curKind = d.kind || 'md';
+    box.innerHTML = (d.md && d.md.trim()) ? bodyHtml(d) : '';
     enhance(box, true);
     var urls = [], idx = {};
     box.querySelectorAll('img').forEach(function(im){
@@ -522,7 +533,8 @@ img{max-width:100%;border-radius:8px}
     var html = '';
     if (d.due) html += '<div class="meta"><span class="pill' + (d.overdue ? ' late' : '') + '">⏰ ' + esc(L.rem) + ': ' + esc(d.due) + '</span></div>';
     if (!d.md || !d.md.trim()) html += '<p class="empty">' + esc(L.empty) + '</p>';
-    else html += DOMPurify.sanitize(marked.parse(d.md));
+    else html += bodyHtml(d);
+    curKind = d.kind || 'md';
     root.innerHTML = html; marks = {};
     enhance(root, true);
     var imgs = Array.prototype.filter.call(root.querySelectorAll('img'), function(im){ return !im.complete; });
@@ -555,7 +567,8 @@ img{max-width:100%;border-radius:8px}
       var html = '';
       if (d.due) html += '<div class="meta"><span class="pill' + (d.overdue ? ' late' : '') + '">⏰ ' + esc(L.rem) + ': ' + esc(d.due) + '</span></div>';
       if (!d.md || !d.md.trim()) html += '<p class="empty">' + esc(L.empty) + '</p>';
-      else html += DOMPurify.sanitize(marked.parse(d.md));
+      else html += bodyHtml(d);
+      curKind = d.kind || 'md';
       root.innerHTML = html;
       enhance(root, false);
       if (d.side) highlight(); else marks = {};
