@@ -131,7 +131,7 @@ Bir güvenlik açığı bulursanız lütfen herkese açık bir issue yerine GitH
 
 ## Dağıtım
 
-Sürümler uygulamada ve sitede Roma rakamıyla gösterilir (1.1 sürümü **I.I**, 2.0.3 sürümü **II.N.III**; sıfır için N kullanılır). Git etiketleri ve dosya sürümü sayı olarak kalır, örneğin `v1.1.0`.
+Sürümler uygulamada ve sitede Roma rakamıyla gösterilir (1.1 sürümü **I.I**, 2.0.3 sürümü **II.N.III**; sıfır için N kullanılır). Git etiketleri ve dosya sürümü sayı olarak kalır, örneğin `v1.2.0`. Her sürümde nelerin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında.
 
 
 Derlenmiş exe depoya konmaz. `make` ile derleyip GitHub **Releases** sayfasına ek olarak yükleyin. İmzasız exe'lerde Windows SmartScreen uyarısı görülebilir.

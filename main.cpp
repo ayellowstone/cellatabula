@@ -113,7 +113,7 @@ static void SaveLang() {
 //  Sabitler
 // ---------------------------------------------------------------------
 #define APP_NAME L"Cella Tabula"   // marka adı her dilde aynı
-#define APP_VERSION_ROMAN L"I.I"     // sürüm Roma rakamıyla (dosya sürümü: 1.1)
+#define APP_VERSION_ROMAN L"I.II"    // sürüm Roma rakamıyla (dosya sürümü: 1.2)
 static const wchar_t* CLASS_NAME = L"KisiselNotDefteriWnd";
 static const wchar_t* REG_KEY    = L"Software\\KisiselNotDefteri";
 static const wchar_t* RUN_KEY    = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
