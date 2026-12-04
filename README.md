@@ -31,7 +31,7 @@ No installation, no account, no cloud. Notes are encrypted on your own computer.
   **Export note as PDF** (File menu, Ctrl+Shift+D) prints the note to an A4 PDF with the preview's engine, like Edge's Print to PDF at 66% scale with background graphics and no headers: always the light theme on white, selectable text, clickable links, no marginalia. Needs the WebView2 preview.
   Imported files are shown in preview. SQL and JSON files are added as code blocks.
 - **Note types:** **New note** (Ctrl+N) asks for the type: Markdown (default), plain text, HTML, SQL or JSON. Plain text is shown exactly as typed, HTML is rendered (sanitised), SQL and JSON are shown as highlighted code with a Format button and export as `.sql` / `.json`. Change it any time under **Edit > Note type**; the status bar shows the current type. Imported `.txt` files become plain-text notes.
-- **Markdown preview** (Ctrl+P / F5), rendered with Edge WebView2: headings, tables, highlighted code blocks with a Copy button, quotes, links.
+- **Markdown preview** (Ctrl+P / F5), rendered with Edge WebView2: headings, tables, highlighted code blocks with a Copy button, quotes, links, and math (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) typeset with KaTeX. Prices such as `$5` are not treated as math.
   Clicking a to-do checkbox (`- [ ]`) in the preview updates the note. Without WebView2 a simpler built-in preview is used.
 - **SQL in SSMS colours:** keywords blue, functions magenta, strings red, comments green, `AND`/`JOIN`/`NULL` grey, including T-SQL extras such as `TOP` and `GETDATE`.
 - **JSON and SQL formatting:** **Format JSON** (Ctrl+Shift+J) and **Format SQL** (Ctrl+Shift+Q) work on the selection, on the note's ```json / ```sql blocks, or on the whole note.
@@ -131,6 +131,6 @@ Modified versions must use a different name and logo.
 
 Embedded in the exe for the preview: [marked](https://github.com/markedjs/marked) (MIT),
 [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0 / MPL-2.0),
-[highlight.js](https://highlightjs.org) (BSD-3) and Microsoft's signed `WebView2Loader.dll`
+[highlight.js](https://highlightjs.org) (BSD-3), [KaTeX](https://katex.org) (MIT, with its fonts) and Microsoft's signed `WebView2Loader.dll`
 (redistributable under the Microsoft WebView2 SDK license; source: NuGet package `Microsoft.Web.WebView2`).
 License texts are in the `preview` folder.

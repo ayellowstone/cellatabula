@@ -16,6 +16,8 @@
 #define IDR_PURIFY    303
 #define IDR_HLJS      304
 #define IDR_WV2LOADER 305
+#define IDR_KATEXJS   306
+#define IDR_KATEXCSS  307
 
 #define IDD_MARGIN    203
 #define IDC_MQUOTE    1010

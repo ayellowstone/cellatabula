@@ -54,6 +54,11 @@ body.side-only #wrap{grid-template-columns:minmax(0,1fr)}
 #doc{min-width:0;padding:30px 44px 100px;overflow-wrap:break-word}
 #doc>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,hr,.meta,dl,.empty,.plain){max-width:52rem}
 .plain{white-space:pre-wrap;overflow-wrap:anywhere}
+.math-block{overflow-x:auto;overflow-y:hidden;margin:1em 0}
+.math-block .katex-display{margin:0}
+.katex{font-size:1.12em}
+pre.math-src{margin:1em 0;padding:10px 14px;border-radius:8px;background:var(--code);color:var(--codefg)}
+code.math-src{white-space:pre-wrap}
 /* Marginalia */
 #side{display:none;position:relative;border-left:1px solid var(--line);background:var(--panel);padding:0 14px 80px;font-family:"Segoe UI",system-ui,sans-serif}
 body.has-side #side,body.side-only #side{display:block}
@@ -170,7 +175,8 @@ img{max-width:100%;border-radius:8px}
   #doc{padding:0;max-width:60rem;margin:0 auto}
   pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible}
   .table{overflow:visible}
-  .code,tr,img,blockquote,li.task{break-inside:avoid}
+  .code,tr,img,blockquote,li.task,.math-block{break-inside:avoid}
+  .math-block{overflow:visible}
   h1,h2,h3,h4,h5,h6{break-after:avoid}
   mark.mn{background:none;border:0}
   ::-webkit-scrollbar{display:none}
@@ -203,6 +209,47 @@ img{max-width:100%;border-radius:8px}
   var JSONL = ['json','jsonc','json5','geojson'];
   var SQLL = ['sql','mysql','pgsql','postgresql','postgres','tsql','plsql','sqlite','mssql','mariadb'];
   marked.setOptions({ gfm: true, breaks: true });
+
+  // Matematik: $…$, $$…$$, \(…\) ve \[…\] (ChatGPT/Claude çıktısındaki biçimler).
+  // KaTeX uygulamadan ayrıca gelir; gelene kadar formül kaynağı kod olarak görünür.
+  var katexCss = '';
+  function mathHtml(tex, disp){
+    if (window.katex) {
+      try {
+        var h = katex.renderToString(tex, { displayMode: disp, throwOnError: false, strict: 'ignore', output: 'htmlAndMathml', maxExpand: 500, maxSize: 50 });
+        return disp ? '<div class="math-block">' + h + '</div>' : h;
+      } catch (e) {}
+    }
+    return disp ? '<pre class="math-src">' + esc(tex) + '</pre>' : '<code class="math-src">' + esc(tex) + '</code>';
+  }
+  function hasMath(md){ return /\$|\\\(|\\\[/.test(md || ''); }
+  marked.use({ extensions: [
+    { name: 'mathBlock', level: 'block',
+      start: function(src){ var m = /(^|\n) {0,3}(\$\$|\\\[)/.exec(src); return m ? m.index + m[1].length : undefined; },
+      tokenizer: function(src){
+        var m = /^ {0,3}\$\$([\s\S]+?)\$\$[ \t]*(?:\n|$)/.exec(src) || /^ {0,3}\\\[([\s\S]+?)\\\][ \t]*(?:\n|$)/.exec(src);
+        if (m && m[1].trim()) return { type: 'mathBlock', raw: m[0], text: m[1].trim() };
+      },
+      renderer: function(t){ return mathHtml(t.text, true) + '\n'; } },
+    { name: 'mathInline', level: 'inline',
+      start: function(src){ var i = src.search(/\$|\\\(|\\\[/); return i < 0 ? undefined : i; },
+      tokenizer: function(src){
+        var m;
+        if ((m = /^\$\$([^\n]+?)\$\$/.exec(src))) return { type: 'mathInline', raw: m[0], text: m[1].trim(), disp: true };
+        if ((m = /^\\\[([\s\S]+?)\\\]/.exec(src))) return { type: 'mathInline', raw: m[0], text: m[1].trim(), disp: true };
+        if ((m = /^\\\(([\s\S]+?)\\\)/.exec(src))) return { type: 'mathInline', raw: m[0], text: m[1].trim(), disp: false };
+        // $5 ve $10 gibi para tutarları formül sayılmaz: açılıştan sonra ve kapanıştan önce boşluk olmaz, kapanışın ardından rakam gelmez
+        if ((m = /^\$(?![\s$])((?:\\\$|[^$\n`])+?)(?<![\s\\])\$(?![0-9])/.exec(src))) return { type: 'mathInline', raw: m[0], text: m[1], disp: false };
+      },
+      renderer: function(t){ return mathHtml(t.text, t.disp); } }
+  ]});
+  function loadKatex(d){
+    if (window.katex) return;
+    var st = document.createElement('style'); st.textContent = d.css; document.head.appendChild(st);
+    katexCss = d.css;
+    var sc = document.createElement('script'); sc.textContent = d.js; document.head.appendChild(sc);
+    if (window.katex && D && D.mode !== 'side' && (D.kind || 'md') === 'md' && hasMath(D.md)) render(D);
+  }
 
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function slug(t){ return t.toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/\s+/g,'-'); }
@@ -305,7 +352,7 @@ img{max-width:100%;border-radius:8px}
     var nodes = [], text = '', map = [], sp = true, lastBlock = null;
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (t) {
       var p = t.parentElement;
-      if (!p || p.closest('.code-head,.meta,button')) return NodeFilter.FILTER_REJECT;
+      if (!p || p.closest('.code-head,.meta,button,.katex-mathml')) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     }});
     var t;
@@ -519,10 +566,11 @@ img{max-width:100%;border-radius:8px}
     box.querySelectorAll('source').forEach(function(x){ x.remove(); });
     var css = document.querySelector('style').textContent +
       '#doc{max-width:60rem;margin:0 auto}li.task input{cursor:default}' +
-      '@media print{#doc{padding:0}pre{white-space:pre-wrap}}';
+      '@media print{#doc{padding:0}pre{white-space:pre-wrap}}' +
+      (box.querySelector('.katex') ? katexCss : '');
     var out = '<!doctype html>\n<html lang="' + esc(d.lang || '') + '"' + (d.theme ? ' data-theme="' + esc(d.theme) + '"' : '') + '>\n<head>\n' +
       '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https: http:">\n' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https: http:; font-src data:">\n' +
       '<meta name="generator" content="Cella Tabula">\n<title>' + esc(d.title || '') + '</title>\n<style>' + css + '</style>\n</head>\n<body>\n' +
       '<div id="wrap"><main id="doc">\n' + box.innerHTML + '\n</main></div>\n</body>\n</html>\n';
     post(('exphtml\n' + urls.length + '\n' + (urls.length ? urls.join('\n') + '\n' : '') + out).replace(/\x1f/g, ''));
@@ -550,6 +598,7 @@ img{max-width:100%;border-radius:8px}
       if (d.cmd === 'addsel') sendAdd(selAnchor());
       if (d.cmd === 'export') exportHtml(d);
       if (d.cmd === 'print') printPrep(d);
+      if (d.cmd === 'katex') loadKatex(d);
       return;
     }
     if (d.i18n) L = d.i18n;

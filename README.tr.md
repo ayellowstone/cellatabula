@@ -39,6 +39,7 @@ Kurulum gerektirmez; Windows 10 ve 11'de çalışır.
   - Notu `.md`, `.txt`, `.sql` ya da `.json` (Ctrl+E) ya da HTML (Ctrl+Shift+E) ve PDF (Ctrl+Shift+D) olarak dışa aktarma ya da tüm notları bir klasöre aktarma
   - Biçimli önizleme (Ctrl+P / F5). Windows'taki Edge WebView2 motoruyla çizilir:
     başlıklar, tablolar, renklendirilmiş kod blokları ("Kopyala" düğmesiyle), alıntılar, bağlantılar.
+    Matematik formülleri (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) KaTeX ile dizilir; `$5` gibi para tutarları formül sayılmaz.
     Yapılacak kutucuklarına (`- [ ]`) önizlemede tıklayınca not da güncellenir.
     WebView2 bulunamazsa daha sade, yerleşik bir önizleme kullanılır.
   - Akıllı yapıştırma (Ctrl+V): Web sayfasından, Word'den ya da Claude sohbetinden kopyalanan
@@ -154,6 +155,6 @@ Değiştirilmiş sürümler başka bir ad ve logo kullanmalıdır.
 
 Önizleme için exe'nin içine gömülüdür: [marked](https://github.com/markedjs/marked) (MIT),
 [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0 / MPL-2.0),
-[highlight.js](https://highlightjs.org) (BSD-3) ve Microsoft'un imzalı `WebView2Loader.dll` dosyası
+[highlight.js](https://highlightjs.org) (BSD-3), [KaTeX](https://katex.org) (MIT, yazı tipleriyle) ve Microsoft'un imzalı `WebView2Loader.dll` dosyası
 (Microsoft WebView2 SDK lisansı kapsamında yeniden dağıtılabilir; kaynak: NuGet `Microsoft.Web.WebView2` paketi).
 Lisans metinleri `preview` klasöründedir.

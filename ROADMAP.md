@@ -17,7 +17,7 @@ Her ay bir sürüm çıkacak. Tamamlanan maddeler işaretlenecek ve ayrıntılar
 | Mayıs 2027 | II.N (2.0) | Herkes için kararlı sürüm | ⏳ |
 
 ### I.III — Aralık 2026
-- [ ] Matematik formülleri: `$…$` ve `$$…$$` (KaTeX)
+- [x] Matematik formülleri: `$…$`, `$$…$$`, `\(…\)` ve `\[…\]` (KaTeX)
 - [ ] **Zengin metin olarak kopyala:** not biçimiyle Word, Outlook ve Teams'e yapıştırılır
 
 ### I.IV — Ocak 2027
@@ -65,7 +65,7 @@ One release a month. Finished items are ticked here and described in [CHANGELOG.
 | May 2027 | II.N (2.0) | Stable for everyone | ⏳ |
 
 ### I.III — December 2026
-- [ ] Math: `$…$` and `$$…$$` (KaTeX)
+- [x] Math: `$…$`, `$$…$$`, `\(…\)` and `\[…\]` (KaTeX)
 - [ ] **Copy as rich text:** paste a formatted note into Word, Outlook and Teams
 
 ### I.IV — January 2027

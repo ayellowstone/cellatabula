@@ -3038,6 +3038,13 @@ static void WvOnMessage(const std::wstring& m) {
     std::wstring kind = m.substr(0, nl), arg = nl == std::wstring::npos ? std::wstring() : m.substr(nl + 1);
     if (kind == L"ready") {
         g_wvPageReady = true;
+        // Matematik (KaTeX) kabuğu büyütmemek için sayfa açıldıktan sonra bir kez gönderilir
+        std::string kjs = LoadResText(IDR_KATEXJS), kcss = LoadResText(IDR_KATEXCSS);
+        if (!kjs.empty() && !kcss.empty()) {
+            std::wstring j = L"{\"cmd\":\"katex\",\"js\":\"" + JsonEsc(FromUtf8(kjs.data(), kjs.size())) +
+                             L"\",\"css\":\"" + JsonEsc(FromUtf8(kcss.data(), kcss.size())) + L"\"}";
+            g_wv->PostWebMessageAsJson(j.c_str());
+        }
         WvRender();
     } else if (kind == L"link") {
         OpenUrl(arg);

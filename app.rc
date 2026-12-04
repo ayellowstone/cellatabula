@@ -10,6 +10,8 @@ IDR_MARKED    RCDATA "preview/marked.js"
 IDR_PURIFY    RCDATA "preview/purify.js"
 IDR_HLJS      RCDATA "preview/highlight.js"
 IDR_WV2LOADER RCDATA "preview/WebView2Loader.dll"
+IDR_KATEXJS   RCDATA "preview/katex.min.js"
+IDR_KATEXCSS  RCDATA "preview/katex.css"
 
 // Dialog metinleri calisma aninda (Turkce) atanir.
 IDD_UNLOCK DIALOGEX 0, 0, 260, 90
