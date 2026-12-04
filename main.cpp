@@ -133,12 +133,12 @@ enum {
     IDM_NEW = 3001, IDM_SAVE, IDM_IMPORT, IDM_EXPORT, IDM_EXPORTALL, IDM_EXPORTHTML, IDM_EXPORTPDF, IDM_LOCK, IDM_EXIT,
     IDM_DELETE, IDM_BOLD, IDM_ITALIC, IDM_SELALL, IDM_FIND, IDM_PREVIEW,
     IDM_CHPASS, IDM_AUTOSTART, IDM_ASSOC, IDM_OPENDIR, IDM_ABOUT, IDM_TRAY_OPEN, IDM_RECOVERY, IDM_NOPASS,
-    IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE, IDM_FINDDLG, IDM_FINDNEXT, IDM_FINDPREV,
+    IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE, IDM_FINDDLG, IDM_FINDNEXT, IDM_FINDPREV, IDM_COPYRICH,
     IDM_LANG_BASE = 3200,  // 3200..3206 diller
     IDM_THEME_BASE = 3300, // 3300..3303 temalar
     IDM_KIND_BASE = 3400   // 3400..3404 not türü
 };
-enum { TIMER_CHECK = 1, TIMER_SAVE = 2 };
+enum { TIMER_CHECK = 1, TIMER_SAVE = 2, TIMER_FLASH = 3 };
 
 #define WM_TRAY      (WM_APP + 1)
 #define WM_APP_SHOW  (WM_APP + 2)
@@ -814,6 +814,8 @@ static int DecryptBlob(const std::vector<BYTE>& f, const std::wstring& secret, b
 }
 
 static void UpdateStatus();
+static std::wstring g_flashMsg;
+static DWORD g_flashUntil = 0;
 
 static bool SaveData() {
     if (g_suspendSave) return false;
@@ -2687,6 +2689,38 @@ static void SetClipboardText(const std::wstring& t) {
     CloseClipboard();
 }
 
+// Panoya hem biçimli (CF_HTML) hem düz metin koyar: Word, Outlook ve Teams biçimliyi,
+// Not Defteri gibi yerler düz metni alır.
+static void SetClipboardHtml(const std::string& fragUtf8, const std::wstring& plain) {
+    const char* pre = "<html><head><meta charset=\"utf-8\"></head><body><!--StartFragment-->";
+    const char* post = "<!--EndFragment--></body></html>";
+    char hdr[160];
+    const int hlen = snprintf(hdr, sizeof(hdr), "Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n", 0, 0, 0, 0);
+    const size_t sh = hlen, sf = sh + strlen(pre), ef = sf + fragUtf8.size(), eh = ef + strlen(post);
+    snprintf(hdr, sizeof(hdr), "Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n", (int)sh, (int)eh, (int)sf, (int)ef);
+    std::string all = std::string(hdr) + pre + fragUtf8 + post;
+    if (!OpenClipboard(g_hwnd)) return;
+    EmptyClipboard();
+    if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, all.size() + 1)) {
+        memcpy(GlobalLock(h), all.c_str(), all.size() + 1);
+        GlobalUnlock(h);
+        if (!SetClipboardData(RegisterClipboardFormatW(L"HTML Format"), h)) GlobalFree(h);
+    }
+    if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (plain.size() + 1) * sizeof(wchar_t))) {
+        memcpy(GlobalLock(h), plain.c_str(), (plain.size() + 1) * sizeof(wchar_t));
+        GlobalUnlock(h);
+        if (!SetClipboardData(CF_UNICODETEXT, h)) GlobalFree(h);
+    }
+    CloseClipboard();
+}
+
+static void FlashStatus(const std::wstring& msg) {
+    g_flashMsg = msg;
+    g_flashUntil = GetTickCount() + 4000;
+    UpdateStatus();
+    SetTimer(g_hwnd, TIMER_FLASH, 4100, NULL);
+}
+
 static void OpenUrl(std::wstring url);
 
 // ---------------------------------------------------------------------
@@ -2860,6 +2894,29 @@ static void StartHtmlExport(const Note& n, const std::wstring& path) {
                      L"\",\"theme\":\"" + g_pal.css +
                      L"\",\"lang\":\"" + LC[g_lang] +
                      L"\",\"i18n\":{\"code\":\"" + JsonEsc(T(L"kod")) + L"\"}}";
+    g_wv->PostWebMessageAsJson(j.c_str());
+}
+
+// Zengin metin olarak kopyala: not (ya da düzenleyicideki seçim) önizlemede
+// satır içi biçimli HTML'e çevrilir ve panoya düz metinle birlikte konur.
+static std::wstring g_richPlain;
+static void CopyRich() {
+    const Note* n = FindNote(g_curId);
+    if (!n) return;
+    std::wstring md = n->body;
+    if (!g_preview && GetFocus() == g_hBody) {
+        std::wstring body = GetText(g_hBody);
+        DWORD a = 0, b = 0;
+        SendMessageW(g_hBody, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+        if (b > a && b <= body.size()) md = body.substr(a, b - a);
+    }
+    g_richPlain = NormalizeNewlines(md);
+    if (!HtmlExportAvailable()) {
+        SetClipboardText(g_richPlain);
+        FlashStatus(T(L"Önizleme kullanılamadığı için düz metin kopyalandı."));
+        return;
+    }
+    std::wstring j = std::wstring(L"{\"cmd\":\"richcopy\",\"kind\":\"") + KindCode(n->kind) + L"\",\"md\":\"" + JsonEsc(md) + L"\"}";
     g_wv->PostWebMessageAsJson(j.c_str());
 }
 
@@ -3054,6 +3111,10 @@ static void WvOnMessage(const std::wstring& m) {
         FormatBlockAt(_wtoi(arg.c_str()));
     } else if (kind == L"pdfready") {
         PrintPdfNow();
+    } else if (kind == L"richcopy") {
+        std::string u = ToUtf8(arg);
+        SetClipboardHtml(u, g_richPlain);
+        FlashStatus(T(L"Biçimiyle kopyalandı. Word, Outlook ya da Teams'e yapıştırabilirsiniz."));
     } else if (kind == L"exphtml") {
         FinishHtmlExport(arg);
     } else if (kind == L"task") {
@@ -3120,6 +3181,7 @@ static int WvAccelCommand(UINT vk) {
     if (ctrl && shift && vk == 'F') return IDM_FIND;
     if (ctrl && shift && vk == 'E') return IDM_EXPORTHTML;
     if (ctrl && shift && vk == 'D') return IDM_EXPORTPDF;
+    if (ctrl && shift && vk == 'C') return IDM_COPYRICH;
     if (!ctrl && vk == VK_F3) return shift ? IDM_FINDPREV : IDM_FINDNEXT;
     if (!ctrl || shift) return 0;
     switch (vk) {
@@ -3759,6 +3821,7 @@ static void WrapSelection(const wchar_t* mk) {
 static void UpdateStatus() {
     if (!g_hStatus) return;
     std::wstring s0 = g_saveError ? T(L"Kaydetme hatası!") : (g_dirty ? T(L"Kaydediliyor...") : T(L"Kaydedildi (şifreli)"));
+    if (!g_saveError && (int)(g_flashUntil - GetTickCount()) > 0) s0 = g_flashMsg;
     std::wstring s1 = Fmt(T(L"%1 not"), std::to_wstring(g_notes.size()));
     if (const Note* cn = FindNote(g_curId)) s1 += L"  \x00b7  " + KindName(cn->kind);
     const Note* nx = nullptr;
@@ -4365,6 +4428,7 @@ static HMENU BuildMenu() {
     AppendMenuW(e, MF_STRING, IDM_PASTE, T(L"&Yapıştır (biçimi Markdown'a çevir)\tCtrl+V"));
     AppendMenuW(e, MF_STRING, IDM_PASTEPLAIN, T(L"&Düz metin olarak yapıştır\tCtrl+Shift+V"));
     AppendMenuW(e, MF_STRING, IDM_SELALL, T(L"&Tümünü seç\tCtrl+A"));
+    AppendMenuW(e, MF_STRING, IDM_COPYRICH, T(L"Biçimiyle k&opyala (Word, Outlook)\tCtrl+Shift+C"));
     AppendMenuW(e, MF_SEPARATOR, 0, NULL);
     AppendMenuW(e, MF_STRING, IDM_FINDDLG, T(L"&Bul...\tCtrl+F"));
     AppendMenuW(e, MF_STRING, IDM_FINDNEXT, T(L"So&nrakini bul\tF3"));
@@ -5180,6 +5244,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             CommitCurrent();
             if (g_dirty) SaveData();
             if (!g_preview && SideVisible()) WvRender();
+        } else if (wParam == TIMER_FLASH) {
+            KillTimer(hwnd, TIMER_FLASH);
+            UpdateStatus();
         } else if (wParam == TIMER_CHECK) {
             CheckReminders();
             InvalidateRect(g_hList, NULL, FALSE);
@@ -5209,6 +5276,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         EnableMenuItem(m, IDM_EXPORT, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_EXPORTHTML, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_EXPORTPDF, MF_BYCOMMAND | en);
+        EnableMenuItem(m, IDM_COPYRICH, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_PREVIEW, MF_BYCOMMAND | en);
         return 0;
     }
@@ -5416,6 +5484,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case IDM_FINDDLG:   ShowFindDialog(); return 0;
         case IDM_FINDNEXT:  FindStep(false); return 0;
         case IDM_FINDPREV:  FindStep(true); return 0;
+        case IDM_COPYRICH:  CopyRich(); return 0;
         case IDM_FIND:
             SetFocus(g_hSearch);
             SendMessageW(g_hSearch, EM_SETSEL, 0, -1);
@@ -5722,7 +5791,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
         { FCONTROL | FSHIFT | FVIRTKEY, 'E', IDM_EXPORTHTML }, { FCONTROL | FSHIFT | FVIRTKEY, 'D', IDM_EXPORTPDF },
         { FCONTROL | FVIRTKEY, 'L', IDM_LOCK },    { FCONTROL | FVIRTKEY, 'P', IDM_PREVIEW },
         { FCONTROL | FVIRTKEY, 'F', IDM_FINDDLG }, { FCONTROL | FVIRTKEY, 'A', IDM_SELALL },
-        { FCONTROL | FSHIFT | FVIRTKEY, 'F', IDM_FIND },
+        { FCONTROL | FSHIFT | FVIRTKEY, 'F', IDM_FIND }, { FCONTROL | FSHIFT | FVIRTKEY, 'C', IDM_COPYRICH },
         { FVIRTKEY, VK_F3, IDM_FINDNEXT },         { FSHIFT | FVIRTKEY, VK_F3, IDM_FINDPREV },
         { FCONTROL | FVIRTKEY, 'B', IDM_BOLD },    { FCONTROL | FVIRTKEY, 'I', IDM_ITALIC },
         { FCONTROL | FVIRTKEY, 'Q', IDM_EXIT },    { FVIRTKEY, VK_F5, IDM_PREVIEW },

@@ -45,6 +45,7 @@ Kurulum gerektirmez; Windows 10 ve 11'de çalışır.
   - Akıllı yapıştırma (Ctrl+V): Web sayfasından, Word'den ya da Claude sohbetinden kopyalanan
     biçimli metin otomatik olarak Markdown'a çevrilir. Satır sonları düzeltilir.
     Biçimsiz yapıştırmak için Ctrl+Shift+V.
+  - Biçimiyle kopyalama (Düzen menüsü, Ctrl+Shift+C): not ya da düzenleyicide seçili metin, biçimiyle birlikte panoya konur ve Word, Outlook ya da Teams'e yapıştırılabilir. Başlıklar, tablolar, renkli kod, yapılacaklar, bağlantılar ve formüller (MathML olarak) korunur. Yalnız düz metin alan uygulamalara Markdown gider.
   - `.md`, `.txt`, `.sql`, `.json` dosyalarını "Birlikte aç" menüsüne ekleme (Ayarlar menüsü)
   - Dosya başındaki YAML bölümündeki `title:` ve `due:` alanları okunur.
     Hatırlatması olan not dışa aktarılırken bu alanlar dosyaya yazılır:
@@ -86,6 +87,7 @@ Arayüz Türkçe, İngilizce, Almanca, İtalyanca, Fransızca, İspanyolca ve Po
 | Ctrl+P veya F5 | Önizleme / düzenleme |
 | Ctrl+V | Yapıştır (biçimli metni Markdown'a çevirir) |
 | Ctrl+Shift+V | Düz metin olarak yapıştır |
+| Ctrl+Shift+C | Biçimiyle kopyala (Word, Outlook, Teams) |
 | Ctrl+Shift+J / Ctrl+Shift+Q | JSON / SQL biçimlendir |
 | Ctrl+Shift+M | Kenar notu ekle |
 | F7 | Marginalia panelini aç / gizle |

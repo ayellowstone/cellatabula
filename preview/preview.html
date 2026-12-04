@@ -52,7 +52,7 @@ body.has-side #wrap{grid-template-columns:minmax(0,1fr) 320px}
 body.side-only #doc{display:none}
 body.side-only #wrap{grid-template-columns:minmax(0,1fr)}
 #doc{min-width:0;padding:30px 44px 100px;overflow-wrap:break-word}
-#doc>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,hr,.meta,dl,.empty,.plain){max-width:52rem}
+#doc>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,hr,.meta,dl,.empty,.plain,.math-block,pre.math-src){max-width:52rem}
 .plain{white-space:pre-wrap;overflow-wrap:anywhere}
 .math-block{overflow-x:auto;overflow-y:hidden;margin:1em 0}
 .math-block .katex-display{margin:0}
@@ -576,6 +576,60 @@ img{max-width:100%;border-radius:8px}
     post(('exphtml\n' + urls.length + '\n' + (urls.length ? urls.join('\n') + '\n' : '') + out).replace(/\x1f/g, ''));
   }
 
+  // Zengin metin olarak kopyala: Word, Outlook ve Teams sınıf ya da CSS değişkeni tanımaz;
+  // her öğeye satır içi, açık temalı stil verilir. Formüller MathML olarak gider.
+  var RS = {
+    h1: 'font-size:20pt;font-weight:bold;margin:14pt 0 6pt', h2: 'font-size:16pt;font-weight:bold;margin:12pt 0 6pt',
+    h3: 'font-size:13pt;font-weight:bold;margin:10pt 0 4pt', h4: 'font-size:12pt;font-weight:bold;margin:8pt 0 4pt',
+    h5: 'font-size:11pt;font-weight:bold;margin:8pt 0 4pt', h6: 'font-size:11pt;font-weight:bold;color:#555555;margin:8pt 0 4pt',
+    p: 'margin:0 0 8pt', ul: 'margin:0 0 8pt', ol: 'margin:0 0 8pt', li: 'margin:0 0 2pt',
+    blockquote: 'margin:0 0 8pt;padding:2pt 0 2pt 10pt;border-left:3pt solid #cccccc;color:#555555',
+    table: 'border-collapse:collapse;margin:0 0 8pt',
+    th: 'border:1px solid #bfbfbf;padding:4pt 8pt;background:#f2f2f2;font-weight:bold;text-align:left;vertical-align:top',
+    td: 'border:1px solid #bfbfbf;padding:4pt 8pt;vertical-align:top',
+    pre: 'margin:0 0 8pt;padding:8pt;background:#f6f6f6;border:1px solid #e0e0e0;font-family:Consolas,\'Courier New\',monospace;font-size:10pt;white-space:pre-wrap',
+    code: 'font-family:Consolas,\'Courier New\',monospace;font-size:10pt;background:#f0f0f0;color:#a8432a',
+    a: 'color:#0563c1;text-decoration:underline', hr: 'border:0;border-top:1px solid #cccccc;margin:10pt 0',
+    img: 'max-width:100%', mark: 'background:#fff3a3'
+  };
+  var HLC = { keyword: '#0000ff', literal: '#0000ff', built_in: '#0070c1', type: '#267f99', number: '#098658',
+    string: '#a31515', comment: '#008000', title: '#795e26', attr: '#e50000', 'attr-name': '#e50000', meta: '#af00db',
+    variable: '#001080', property: '#001080', params: '#001080', regexp: '#811f3f', symbol: '#098658',
+    'selector-tag': '#800000', name: '#800000', tag: '#800000', 'template-variable': '#001080', subst: '#001080' };
+  function richCopy(d){
+    var box = document.createElement('div');
+    box.innerHTML = (d.md && d.md.trim()) ? bodyHtml(d) : '';
+    box.querySelectorAll('.katex').forEach(function(k){
+      var m = k.querySelector('math');
+      if (!m) return;
+      m.querySelectorAll('annotation').forEach(function(a){ a.remove(); });
+      k.replaceWith(m);
+    });
+    box.querySelectorAll('.math-block').forEach(function(b){
+      var p = document.createElement('p'); p.setAttribute('style', 'margin:6pt 0 10pt;text-align:center');
+      while (b.firstChild) p.appendChild(b.firstChild);
+      b.replaceWith(p);
+    });
+    box.querySelectorAll('pre > code').forEach(function(c){
+      var lang = (/language-([\w+#-]+)/.exec(c.className) || [])[1];
+      if (lang && SQLL.indexOf(lang.toLowerCase()) >= 0 && !hljs.getLanguage(lang)) lang = 'sql';
+      if (lang && window.hljs && hljs.getLanguage(lang)) { try { c.innerHTML = hljs.highlight(c.textContent, { language: lang, ignoreIllegals: true }).value; } catch (e) {} }
+    });
+    box.querySelectorAll('input[type=checkbox]').forEach(function(i){ i.replaceWith(document.createTextNode(i.checked ? '\u2611 ' : '\u2610 ')); });
+    box.querySelectorAll('*').forEach(function(el){
+      var t = el.tagName.toLowerCase(), st = RS[t] || '';
+      if (t === 'code' && el.parentElement && el.parentElement.tagName === 'PRE') st = 'font-family:Consolas,\'Courier New\',monospace;font-size:10pt';
+      var hc = /(?:^|\s)hljs-([\w-]+)/.exec(el.getAttribute('class') || '');
+      if (hc && HLC[hc[1]]) st = 'color:' + HLC[hc[1]] + (hc[1] === 'comment' ? ';font-style:italic' : '');
+      if (t === 'th' || t === 'td') { var al = el.getAttribute('align') || el.style.textAlign; if (al) st += ';text-align:' + al; }
+      if (t === 'math' || el.closest('math')) st = '';
+      el.removeAttribute('class'); el.removeAttribute('id');
+      if (st) el.setAttribute('style', st); else if (!el.closest('math')) el.removeAttribute('style');
+    });
+    var html = '<div style="font-family:\'Segoe UI\',Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4;color:#1f1f1f">' + box.innerHTML + '</div>';
+    post(('richcopy\n' + html).replace(/\x1f/g, ''));
+  }
+
   // PDF: notu sayfaya (düzenleme modunda gizli olsa da) yerleştir, görselleri bekle
   function printPrep(d){
     var html = '';
@@ -599,6 +653,7 @@ img{max-width:100%;border-radius:8px}
       if (d.cmd === 'export') exportHtml(d);
       if (d.cmd === 'print') printPrep(d);
       if (d.cmd === 'katex') loadKatex(d);
+      if (d.cmd === 'richcopy') richCopy(d);
       return;
     }
     if (d.i18n) L = d.i18n;

@@ -38,6 +38,7 @@ No installation, no account, no cloud. Notes are encrypted on your own computer.
   Invalid JSON reports its line and column. Code blocks in the preview also have a **Format** button.
 - **Smart paste** (Ctrl+V): formatted text copied from ChatGPT, Gemini, Claude, a web page or Word becomes Markdown, keeping headings, lists, tables, code blocks with their language and `$…$` formulas.
   Ctrl+Shift+V pastes plain text.
+- **Copy with formatting** (Edit menu, Ctrl+Shift+C) puts the note, or the text selected in the editor, on the clipboard with its formatting, ready to paste into Word, Outlook or Teams: headings, tables, highlighted code, checklists, links and formulas (as MathML). Apps that take only plain text get the Markdown.
 - YAML front matter `title:` and `due:` is read on import and written on export.
 - **Marginalia:** margin notes on the right, like comments in Word. Select a passage (or put the cursor on a line) and press Ctrl+Shift+M, or use the small "Add margin note" button that appears next to a selection in preview.
   Each card shows the quoted passage, your note and its date, with Edit, Resolve and Delete. In preview, cards sit next to the highlighted text; clicking a card in edit mode selects the passage.
@@ -64,6 +65,7 @@ The app starts in your Windows language and can be switched from the **Dil / Lan
 | Ctrl+P or F5 | Preview / edit |
 | Ctrl+V | Paste (converts formatted text to Markdown) |
 | Ctrl+Shift+V | Paste as plain text |
+| Ctrl+Shift+C | Copy with formatting (Word, Outlook, Teams) |
 | Ctrl+Shift+J / Ctrl+Shift+Q | Format JSON / SQL |
 | Ctrl+Shift+M | Add margin note |
 | F7 | Show / hide Marginalia |
