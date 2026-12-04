@@ -604,6 +604,10 @@ img{max-width:100%;border-radius:8px}
       if (!m) return;
       m.querySelectorAll('annotation').forEach(function(a){ a.remove(); });
       k.replaceWith(m);
+      // Word denklemin yanındaki normal boşluğu yutar; bölünmez boşluğa çevrilir
+      var nx = m.nextSibling, pv = m.previousSibling;
+      if (nx && nx.nodeType === 3 && /^ /.test(nx.nodeValue)) nx.nodeValue = '\u00a0' + nx.nodeValue.slice(1);
+      if (pv && pv.nodeType === 3 && / $/.test(pv.nodeValue)) pv.nodeValue = pv.nodeValue.slice(0, -1) + '\u00a0';
     });
     box.querySelectorAll('.math-block').forEach(function(b){
       var p = document.createElement('p'); p.setAttribute('style', 'margin:6pt 0 10pt;text-align:center');

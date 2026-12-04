@@ -18,7 +18,7 @@ Her ay bir sürüm çıkacak. Tamamlanan maddeler işaretlenecek ve ayrıntılar
 
 ### I.III — Aralık 2026
 - [x] Matematik formülleri: `$…$`, `$$…$$`, `\(…\)` ve `\[…\]` (KaTeX)
-- [ ] **Zengin metin olarak kopyala:** not biçimiyle Word, Outlook ve Teams'e yapıştırılır
+- [x] **Zengin metin olarak kopyala:** not biçimiyle Word, Outlook ve Teams'e yapıştırılır
 
 ### I.IV — Ocak 2027
 - [ ] Mermaid diyagramları (akış ve sıra şemaları)
@@ -66,7 +66,7 @@ One release a month. Finished items are ticked here and described in [CHANGELOG.
 
 ### I.III — December 2026
 - [x] Math: `$…$`, `$$…$$`, `\(…\)` and `\[…\]` (KaTeX)
-- [ ] **Copy as rich text:** paste a formatted note into Word, Outlook and Teams
+- [x] **Copy as rich text:** paste a formatted note into Word, Outlook and Teams
 
 ### I.IV — January 2027
 - [ ] Mermaid diagrams (flowcharts and sequence diagrams)
