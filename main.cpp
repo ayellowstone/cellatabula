@@ -130,7 +130,7 @@ enum {
     IDC_DUECHK, IDC_DUE, IDC_BTNPREV, IDC_BODY, IDC_PREVIEW, IDC_STATUS, IDC_BTNMARG, IDC_LBLDUE
 };
 enum {
-    IDM_NEW = 3001, IDM_SAVE, IDM_IMPORT, IDM_EXPORT, IDM_EXPORTALL, IDM_LOCK, IDM_EXIT,
+    IDM_NEW = 3001, IDM_SAVE, IDM_IMPORT, IDM_EXPORT, IDM_EXPORTALL, IDM_EXPORTHTML, IDM_LOCK, IDM_EXIT,
     IDM_DELETE, IDM_BOLD, IDM_ITALIC, IDM_SELALL, IDM_FIND, IDM_PREVIEW,
     IDM_CHPASS, IDM_AUTOSTART, IDM_ASSOC, IDM_OPENDIR, IDM_ABOUT, IDM_TRAY_OPEN, IDM_RECOVERY, IDM_NOPASS,
     IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE, IDM_FINDDLG, IDM_FINDNEXT, IDM_FINDPREV,
@@ -1596,6 +1596,7 @@ static std::wstring CodeForExport(const std::wstring& body, bool sql) {
 }
 
 static void StartHtmlExport(const Note& n, const std::wstring& path);
+static bool HtmlExportAvailable();
 
 static void ExportCurrent() {
     CommitCurrent();
@@ -1617,8 +1618,7 @@ static void ExportCurrent() {
     std::wstring flt = std::wstring(T(L"Markdown dosyaları")) + L" (*.md)" + L'\0' + L"*.md" + L'\0' +
                        T(L"Metin dosyaları") + L" (*.txt)" + L'\0' + L"*.txt" + L'\0' +
                        T(L"SQL dosyaları") + L" (*.sql)" + L'\0' + L"*.sql" + L'\0' +
-                       T(L"JSON dosyaları") + L" (*.json)" + L'\0' + L"*.json" + L'\0' +
-                       T(L"HTML sayfası") + L" (*.html)" + L'\0' + L"*.html;*.htm" + L'\0' + L'\0';
+                       T(L"JSON dosyaları") + L" (*.json)" + L'\0' + L"*.json" + L'\0' + L'\0';
     ofn.lpstrFilter = flt.c_str();
     ofn.nFilterIndex = kind == L"sql" ? 3 : kind == L"json" ? 4 : 1;
     ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
@@ -1632,8 +1632,8 @@ static void ExportCurrent() {
     if (dot != std::wstring::npos && (sl == std::wstring::npos || dot > sl)) ext = ToLowerTR(path.substr(dot));
     if (ext != L".md" && ext != L".markdown" && ext != L".txt" && ext != L".sql" && ext != L".json" &&
         ext != L".html" && ext != L".htm") {
-        static const wchar_t* byIdx[] = { L".md", L".md", L".txt", L".sql", L".json", L".html" };
-        ext = byIdx[ofn.nFilterIndex <= 5 ? ofn.nFilterIndex : 1];
+        static const wchar_t* byIdx[] = { L".md", L".md", L".txt", L".sql", L".json" };
+        ext = byIdx[ofn.nFilterIndex <= 4 ? ofn.nFilterIndex : 1];
     }
     if (ext == L".html" || ext == L".htm") { StartHtmlExport(*n, file); return; }
     std::string data;
@@ -1643,6 +1643,35 @@ static void ExportCurrent() {
     else                      data = NoteToMd(*n);
     if (!WriteFileAll(file, data.data(), data.size()))
         MessageBoxW(g_hwnd, T(L"Dosya yazılamadı."), APP_NAME, MB_ICONERROR);
+}
+
+// Dosya > Notu HTML olarak dışa aktar
+static void ExportHtml() {
+    CommitCurrent();
+    Note* n = FindNote(g_curId);
+    if (!n) return;
+    if (!HtmlExportAvailable()) {
+        MessageBoxW(g_hwnd, T(L"HTML olarak dışa aktarmak için WebView2 önizlemesi gerekir."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
+    std::wstring base = SanitizeFileName(DisplayTitle(*n));
+    for (const wchar_t* e : { L".sql", L".json", L".md", L".txt", L".html" }) {
+        size_t el = lstrlenW(e);
+        if (base.size() > el && ToLowerTR(base.substr(base.size() - el)) == e) { base.resize(base.size() - el); break; }
+    }
+    wchar_t file[MAX_PATH * 2];
+    lstrcpynW(file, (base + L".html").c_str(), ARRAYSIZE(file));
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = g_hwnd;
+    std::wstring flt = std::wstring(T(L"HTML sayfası")) + L" (*.html)" + L'\0' + L"*.html;*.htm" + L'\0' + L'\0';
+    ofn.lpstrFilter = flt.c_str();
+    ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
+    ofn.lpstrDefExt = L"html";
+    ofn.lpstrTitle = T(L"Notu HTML olarak dışa aktar");
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER;
+    if (!GetSaveFileNameW(&ofn)) return;
+    StartHtmlExport(*n, file);
 }
 
 static void ExportAll() {
@@ -2693,6 +2722,8 @@ static bool FetchImage(HINTERNET inet, const std::wstring& url, std::string& dat
     return true;
 }
 
+static bool HtmlExportAvailable() { return g_wvState == WV_READY && g_wvPageReady && g_wv; }
+
 static void StartHtmlExport(const Note& n, const std::wstring& path) {
     if (g_wvState != WV_READY || !g_wvPageReady || !g_wv) {
         MessageBoxW(g_hwnd, T(L"HTML olarak dışa aktarmak için WebView2 önizlemesi gerekir."), APP_NAME, MB_ICONINFORMATION);
@@ -2877,6 +2908,7 @@ static int WvAccelCommand(UINT vk) {
     if (ctrl && shift && vk == 'J') return IDM_FMTJSON;
     if (ctrl && shift && vk == 'Q') return IDM_FMTSQL;
     if (ctrl && shift && vk == 'F') return IDM_FIND;
+    if (ctrl && shift && vk == 'E') return IDM_EXPORTHTML;
     if (!ctrl && vk == VK_F3) return shift ? IDM_FINDPREV : IDM_FINDNEXT;
     if (!ctrl || shift) return 0;
     switch (vk) {
@@ -4100,7 +4132,8 @@ static HMENU BuildMenu() {
     AppendMenuW(f, MF_STRING, IDM_SAVE, T(L"&Kaydet\tCtrl+S"));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
     AppendMenuW(f, MF_STRING, IDM_IMPORT, T(L"&İçe aktar (.md .txt .sql .json)...\tCtrl+O"));
-    AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu &dışa aktar (.md .txt .sql .json .html)...\tCtrl+E"));
+    AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu &dışa aktar (.md .txt .sql .json)...\tCtrl+E"));
+    AppendMenuW(f, MF_STRING, IDM_EXPORTHTML, T(L"Notu &HTML olarak dışa aktar...\tCtrl+Shift+E"));
     AppendMenuW(f, MF_STRING, IDM_EXPORTALL, T(L"&Tüm notları klasöre dışa aktar..."));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
     AppendMenuW(f, MF_STRING, IDM_LOCK, T(L"Ki&litle\tCtrl+L"));
@@ -4882,6 +4915,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         UINT en = FindNote(g_curId) ? MF_ENABLED : MF_GRAYED;
         EnableMenuItem(m, IDM_DELETE, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_EXPORT, MF_BYCOMMAND | en);
+        EnableMenuItem(m, IDM_EXPORTHTML, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_PREVIEW, MF_BYCOMMAND | en);
         return 0;
     }
@@ -5059,6 +5093,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case IDM_IMPORT:    ImportDialog(); return 0;
         case IDM_EXPORT:    ExportCurrent(); return 0;
         case IDM_EXPORTALL: ExportAll(); return 0;
+        case IDM_EXPORTHTML: ExportHtml(); return 0;
         case IDM_LOCK:      LockApp(); return 0;
         case IDM_EXIT:      ExitApp(); return 0;
         case IDM_TRAY_OPEN: PostMessageW(hwnd, WM_APP_SHOW, 0, 0); return 0;
@@ -5383,6 +5418,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
     ACCEL acc[] = {
         { FCONTROL | FVIRTKEY, 'N', IDM_NEW },     { FCONTROL | FVIRTKEY, 'S', IDM_SAVE },
         { FCONTROL | FVIRTKEY, 'O', IDM_IMPORT },  { FCONTROL | FVIRTKEY, 'E', IDM_EXPORT },
+        { FCONTROL | FSHIFT | FVIRTKEY, 'E', IDM_EXPORTHTML },
         { FCONTROL | FVIRTKEY, 'L', IDM_LOCK },    { FCONTROL | FVIRTKEY, 'P', IDM_PREVIEW },
         { FCONTROL | FVIRTKEY, 'F', IDM_FINDDLG }, { FCONTROL | FVIRTKEY, 'A', IDM_SELALL },
         { FCONTROL | FSHIFT | FVIRTKEY, 'F', IDM_FIND },
