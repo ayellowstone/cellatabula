@@ -4,6 +4,27 @@ Türkçe notlar önce, İngilizcesi aşağıda. Turkish first, English below.
 
 ---
 
+## I.III (1.3.0)
+
+### Yenilikler
+
+**Matematik formülleri**
+- Önizleme formülleri KaTeX ile diziyor: `$…$`, `$$…$$` ve ChatGPT'nin kullandığı `\(…\)`, `\[…\]` yazımları tanınır. Kesirler, integraller, matrisler, `\boxed{…}` ve ispat sonu işareti ∎ düzgün görünür.
+- `$5` ya da `$5-$10` gibi para tutarları formül sayılmaz; kod içindeki `$x$` olduğu gibi kalır.
+- Hatalı bir formül sayfayı bozmaz, yalnız o formül kırmızı görünür.
+- Formüller HTML ve PDF dışa aktarmada da çıkar; HTML dosyası yazı tiplerini içinde taşır, internetsiz açılır.
+
+**Biçimiyle kopyala (Ctrl+Shift+C)**
+- Not ya da düzenleyicide seçili metin biçimiyle birlikte panoya konur: Word, Outlook ya da Teams'e yapıştırın.
+- Başlıklar, tablolar, renkli kod, yapılacaklar (☑ / ☐), bağlantılar korunur. Formüller Word'de düzenlenebilir denklem olarak gelir.
+- Koyu temada bile yapıştırılan metin beyaz sayfaya uygun açık renklerle gelir. Biçim almayan yerlere Markdown gider.
+
+### İyileştirmeler
+- Geniş ekranda ayrı satırdaki formüller metin sütunuyla hizalanır.
+- Herkese açık yol haritası: [ROADMAP.md](ROADMAP.md).
+
+---
+
 ## I.II (1.2.0)
 
 ### Yenilikler
@@ -41,6 +62,27 @@ Türkçe notlar önce, İngilizcesi aşağıda. Turkish first, English below.
 ### Uyumluluk
 - Veri dosyası, bir not Markdown dışında bir türe geçirilene kadar aynı biçimde kalır. Tür kullanıldıktan sonra I.I (1.1) sürümü o dosyayı açamaz; bu yüzden geri dönmeyin.
 - HTML ve PDF dışa aktarma için Microsoft Edge WebView2 gerekir (Windows 10/11'de hazır gelir).
+
+---
+
+## I.III (1.3.0) — English
+
+### New
+
+**Math**
+- The preview typesets formulas with KaTeX: `$…$`, `$$…$$` and ChatGPT's `\(…\)` and `\[…\]`. Fractions, integrals, matrices, `\boxed{…}` and the end-of-proof ∎ all look right.
+- Prices such as `$5` or `$5-$10` are not treated as math, and `$x$` inside code stays as it is.
+- A broken formula doesn't break the page; only that formula turns red.
+- Formulas also appear in HTML and PDF export. The HTML file carries its fonts and opens offline.
+
+**Copy with formatting (Ctrl+Shift+C)**
+- Puts the note, or the text selected in the editor, on the clipboard with its formatting, ready for Word, Outlook or Teams.
+- Headings, tables, highlighted code, checklists (☑ / ☐) and links are kept. Formulas arrive in Word as editable equations.
+- Even in the dark theme, pasted text uses light colours that suit a white page. Apps that take only plain text get the Markdown.
+
+### Improvements
+- On wide screens, display formulas line up with the text column.
+- A public roadmap: [ROADMAP.md](ROADMAP.md).
 
 ---
 

@@ -71,8 +71,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,2,0,0
-PRODUCTVERSION  1,2,0,0
+FILEVERSION     1,3,0,0
+PRODUCTVERSION  1,3,0,0
 FILEOS          0x40004
 FILETYPE        0x1
 BEGIN
@@ -81,9 +81,9 @@ BEGIN
         BLOCK "041F04B0"
         BEGIN
             VALUE "FileDescription", "Cella Tabula"
-            VALUE "FileVersion", "1.2.0.0"
+            VALUE "FileVersion", "1.3.0.0"
             VALUE "ProductName", "Cella Tabula"
-            VALUE "ProductVersion", "I.II (1.2)"
+            VALUE "ProductVersion", "I.III (1.3)"
             VALUE "OriginalFilename", "CellaTabula.exe"
         END
     END

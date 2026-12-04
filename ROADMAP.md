@@ -9,7 +9,7 @@ Her ay bir sürüm çıkacak. Tamamlanan maddeler işaretlenecek ve ayrıntılar
 | Ay | Sürüm | Hedef | Durum |
 |---|---|---|---|
 | 4 Aralık 2026 | I.II (1.2) | Not türleri, Bul, PDF ve HTML dışa aktarma | ✅ Çıktı |
-| Aralık 2026 | I.III (1.3) | Yapay zekâ çıktısını tam okumak | ⏳ |
+| 4 Aralık 2026 | I.III (1.3) | Yapay zekâ çıktısını tam okumak | ✅ Çıktı |
 | Ocak 2027 | I.IV (1.4) | Diyagramlar ve toplu içe aktarma | ⏳ |
 | Şubat 2027 | I.V (1.5) | Ajan dosyaları için çalışma alanı | ⏳ |
 | Mart 2027 | I.VI (1.6) | Yapay zekâ sohbetlerini saklamak | ⏳ |
@@ -57,7 +57,7 @@ One release a month. Finished items are ticked here and described in [CHANGELOG.
 | Month | Version | Goal | Status |
 |---|---|---|---|
 | 4 Dec 2026 | I.II (1.2) | Note types, Find, PDF and HTML export | ✅ Shipped |
-| Dec 2026 | I.III (1.3) | Read AI output exactly as intended | ⏳ |
+| 4 Dec 2026 | I.III (1.3) | Read AI output exactly as intended | ✅ Shipped |
 | Jan 2027 | I.IV (1.4) | Diagrams and bulk import | ⏳ |
 | Feb 2027 | I.V (1.5) | A workspace for agent files | ⏳ |
 | Mar 2027 | I.VI (1.6) | Keep your AI chats | ⏳ |
