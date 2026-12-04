@@ -31,3 +31,14 @@
 #define IDC_AB_MBICON 1024
 #define IDC_AB_MB     1025
 #define IDC_AB_MB2    1026
+
+#define IDD_FIND      205
+#define IDC_FLABEL    1030
+#define IDC_FTEXT     1031
+#define IDC_FCASE     1032
+#define IDC_FSCOPE    1033
+#define IDC_FNEXT     1034
+#define IDC_FPREV     1035
+#define IDC_FALL      1036
+#define IDC_FRES      1037
+#define IDC_FSTAT     1038

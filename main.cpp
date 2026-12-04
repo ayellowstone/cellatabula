@@ -133,7 +133,7 @@ enum {
     IDM_NEW = 3001, IDM_SAVE, IDM_IMPORT, IDM_EXPORT, IDM_EXPORTALL, IDM_LOCK, IDM_EXIT,
     IDM_DELETE, IDM_BOLD, IDM_ITALIC, IDM_SELALL, IDM_FIND, IDM_PREVIEW,
     IDM_CHPASS, IDM_AUTOSTART, IDM_ASSOC, IDM_OPENDIR, IDM_ABOUT, IDM_TRAY_OPEN, IDM_RECOVERY, IDM_NOPASS,
-    IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE,
+    IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE, IDM_FINDDLG, IDM_FINDNEXT, IDM_FINDPREV,
     IDM_LANG_BASE = 3200,  // 3200..3206 diller
     IDM_THEME_BASE = 3300  // 3300..3303 temalar
 };
@@ -166,6 +166,11 @@ struct Note {
 };
 
 static HINSTANCE g_hInst;
+static HWND g_hFind = NULL;   // Bul penceresi (kalıcı olmayan)
+static void ShowFindDialog();
+static void CloseFindDialog();
+static void ThemeFindDialog();
+static void FindStep(bool back);
 static HWND g_hwnd, g_hSearch, g_hList, g_hBtnNew, g_hBtnDel, g_hLblTitle, g_hTitle,
             g_hDueChk, g_hDue, g_hBtnPrev, g_hBody, g_hPrev, g_hStatus;
 static HFONT g_fontUI, g_fontTitle, g_fontBody, g_fontHead;   // g_fontHead: Marginalia ile aynı Georgia italik
@@ -2871,11 +2876,13 @@ static int WvAccelCommand(UINT vk) {
     if (!ctrl && !shift && vk == VK_F7) return IDM_MTOGGLE;
     if (ctrl && shift && vk == 'J') return IDM_FMTJSON;
     if (ctrl && shift && vk == 'Q') return IDM_FMTSQL;
+    if (ctrl && shift && vk == 'F') return IDM_FIND;
+    if (!ctrl && vk == VK_F3) return shift ? IDM_FINDPREV : IDM_FINDNEXT;
     if (!ctrl || shift) return 0;
     switch (vk) {
     case 'N': return IDM_NEW;    case 'S': return IDM_SAVE;  case 'O': return IDM_IMPORT;
     case 'E': return IDM_EXPORT; case 'L': return IDM_LOCK;  case 'P': return IDM_PREVIEW;
-    case 'F': return IDM_FIND;   case 'Q': return IDM_EXIT;  case 'R': return -1;
+    case 'F': return IDM_FINDDLG; case 'Q': return IDM_EXIT;  case 'R': return -1;
     }
     return 0;
 }
@@ -3629,6 +3636,7 @@ static void LockApp() {
     SaveData();
     SavePlacement();
     if (g_preview) SetPreview(false);
+    CloseFindDialog();   // sonuç listesinde not metni var
     ShowWindow(g_hwnd, SW_HIDE);
     g_locked = true;
     if (!g_trayHintShown) {
@@ -4110,7 +4118,10 @@ static HMENU BuildMenu() {
     AppendMenuW(e, MF_STRING, IDM_PASTEPLAIN, T(L"&Düz metin olarak yapıştır\tCtrl+Shift+V"));
     AppendMenuW(e, MF_STRING, IDM_SELALL, T(L"&Tümünü seç\tCtrl+A"));
     AppendMenuW(e, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(e, MF_STRING, IDM_FIND, T(L"&Notlarda ara\tCtrl+F"));
+    AppendMenuW(e, MF_STRING, IDM_FINDDLG, T(L"&Bul...\tCtrl+F"));
+    AppendMenuW(e, MF_STRING, IDM_FINDNEXT, T(L"So&nrakini bul\tF3"));
+    AppendMenuW(e, MF_STRING, IDM_FINDPREV, T(L"Ö&ncekini bul\tShift+F3"));
+    AppendMenuW(e, MF_STRING, IDM_FIND, T(L"&Notlarda ara\tCtrl+Shift+F"));
     AppendMenuW(e, MF_SEPARATOR, 0, NULL);
     AppendMenuW(e, MF_STRING, IDM_DELETE, T(L"Notu &sil..."));
     AppendMenuW(bar, MF_POPUP, (UINT_PTR)e, T(L"Dü&zen"));
@@ -4214,6 +4225,7 @@ static void ApplyLanguage(int lang) {
     if (lang < 0 || lang >= LNG_COUNT) return;
     g_lang = lang;
     SaveLang();
+    CloseFindDialog();
     HMENU old = GetMenu(g_hwnd);
     g_hMenu = BuildMenu();
     SetMenu(g_hwnd, g_hMenu);
@@ -4257,6 +4269,7 @@ static void ApplyTheme() {
     ThemeControl(g_hBody, false);
     ThemeControl(g_hSearch, false);
     ThemeControl(g_hTitle, false);
+    ThemeFindDialog();
     ThemeControl(g_hDueChk, false);
     SendMessageW(g_hStatus, SB_SETBKCOLOR, 0, (LPARAM)g_pal.bg);
     SendMessageW(g_hPrev, EM_SETBKGNDCOLOR, 0, (LPARAM)g_pal.edit);
@@ -4457,6 +4470,280 @@ static INT_PTR CALLBACK AboutDlgProc(HWND d, UINT msg, WPARAM w, LPARAM l) {
 // ---------------------------------------------------------------------
 //  Pencere prosedürü
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+//  Bul (Ctrl+F): notun içinde sonraki / önceki (F3 / Shift+F3) ve
+//  "Tümünü bul": eşleşen satırları listeler, çift tıklayınca o yere gider.
+// ---------------------------------------------------------------------
+struct FindHit { int id; int pos; int len; };
+static std::vector<FindHit> g_findHits;
+static std::wstring g_findText;
+static bool g_findCase = false, g_findAllNotes = true;
+
+// Eşleşmeyi arar; bulunca konumu döndürür ve uzunluğu len'e yazar. Yoksa -1.
+static int FindInText(const std::wstring& hay, const std::wstring& nd, size_t from, bool back, bool cs, int* len) {
+    if (nd.empty() || hay.empty()) return -1;
+    from = std::min(from, hay.size());
+    if (cs) {
+        size_t p;
+        if (back) p = from >= nd.size() ? hay.rfind(nd, from - nd.size()) : std::wstring::npos;
+        else p = hay.find(nd, from);
+        if (p == std::wstring::npos) return -1;
+        *len = (int)nd.size();
+        return (int)p;
+    }
+    int found = 0, r;
+    if (back) {
+        if (!from) return -1;
+        r = FindNLSStringEx(LOCALE_NAME_USER_DEFAULT, FIND_FROMEND | LINGUISTIC_IGNORECASE,
+                            hay.c_str(), (int)from, nd.c_str(), (int)nd.size(), &found, NULL, NULL, 0);
+        if (r < 0) return -1;
+    } else {
+        if (from >= hay.size()) return -1;
+        r = FindNLSStringEx(LOCALE_NAME_USER_DEFAULT, FIND_FROMSTART | LINGUISTIC_IGNORECASE,
+                            hay.c_str() + from, (int)(hay.size() - from), nd.c_str(), (int)nd.size(), &found, NULL, NULL, 0);
+        if (r < 0) return -1;
+        r += (int)from;
+    }
+    *len = found > 0 ? found : (int)nd.size();
+    return r;
+}
+
+static void FindStatus(const std::wstring& t) {
+    if (g_hFind) SetDlgItemTextW(g_hFind, IDC_FSTAT, t.c_str());
+}
+
+static void FindReadOptions() {
+    if (!g_hFind) return;
+    g_findText = GetText(GetDlgItem(g_hFind, IDC_FTEXT));
+    g_findCase = IsDlgButtonChecked(g_hFind, IDC_FCASE) == BST_CHECKED;
+    g_findAllNotes = IsDlgButtonChecked(g_hFind, IDC_FSCOPE) == BST_CHECKED;
+}
+
+// Düzenleyicide bir yeri seçip görünür yapar (önizlemedeyse düzenlemeye geçer)
+static void FindSelect(int pos, int len) {
+    if (g_preview) SetPreview(false);
+    SendMessageW(g_hBody, EM_SETSEL, pos, pos + len);
+    SendMessageW(g_hBody, EM_SCROLLCARET, 0, 0);
+}
+
+static void FindStep(bool back) {
+    if (g_hFind) FindReadOptions();
+    if (g_findText.empty()) { ShowFindDialog(); return; }
+    if (g_locked || !FindNote(g_curId)) return;
+    std::wstring t = GetText(g_hBody);
+    DWORD a = 0, b = 0;
+    SendMessageW(g_hBody, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+    int len = 0;
+    int p = FindInText(t, g_findText, back ? a : b, back, g_findCase, &len);
+    bool wrapped = false;
+    if (p < 0) {
+        p = FindInText(t, g_findText, back ? t.size() : 0, back, g_findCase, &len);
+        wrapped = p >= 0;
+    }
+    if (p < 0) {
+        FindStatus(T(L"Bu notta bulunamadı."));
+        if (!g_hFind) MessageBeep(MB_ICONINFORMATION);
+        return;
+    }
+    FindSelect(p, len);
+    FindStatus(wrapped ? (back ? T(L"Sona dönüldü.") : T(L"Başa dönüldü.")) : L"");
+}
+
+static void FindAll() {
+    FindReadOptions();
+    HWND lv = GetDlgItem(g_hFind, IDC_FRES);
+    SendMessageW(lv, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(lv);
+    g_findHits.clear();
+    if (g_findText.empty() || g_locked) { SendMessageW(lv, WM_SETREDRAW, TRUE, 0); FindStatus(L""); return; }
+    CommitCurrent();
+    const size_t kMaxHits = 5000;
+    int notes = 0;
+    bool more = false;
+    for (const Note& n : g_notes) {
+        if (!g_findAllNotes && n.id != g_curId) continue;
+        std::wstring t = n.id == g_curId ? GetText(g_hBody) : NormalizeNewlines(n.body);
+        std::wstring title = DisplayTitle(n);
+        size_t from = 0;
+        bool any = false;
+        int len = 0, p;
+        while ((p = FindInText(t, g_findText, from, false, g_findCase, &len)) >= 0) {
+            if (g_findHits.size() >= kMaxHits) { more = true; break; }
+            size_t ls = t.rfind(L'\n', p);
+            ls = ls == std::wstring::npos ? 0 : ls + 1;
+            size_t le = t.find(L'\n', p);
+            if (le == std::wstring::npos) le = t.size();
+            std::wstring line = t.substr(ls, le - ls);
+            while (!line.empty() && (line.back() == L'\r')) line.pop_back();
+            for (wchar_t& c : line) if (c == L'\t') c = L' ';
+            if (line.size() > 300) line = line.substr(0, 300) + L"\x2026";
+            int lineNo = 1 + (int)std::count(t.begin(), t.begin() + ls, L'\n');
+            g_findHits.push_back(FindHit{ n.id, p, len });
+            int idx = (int)g_findHits.size() - 1;
+            std::wstring ln = std::to_wstring(lineNo);
+            LVITEMW it = {};
+            it.mask = LVIF_TEXT | LVIF_PARAM; it.iItem = idx; it.pszText = (LPWSTR)title.c_str(); it.lParam = idx;
+            SendMessageW(lv, LVM_INSERTITEMW, 0, (LPARAM)&it);
+            LVITEMW st = {};
+            st.iSubItem = 1; st.pszText = (LPWSTR)ln.c_str();
+            SendMessageW(lv, LVM_SETITEMTEXTW, idx, (LPARAM)&st);
+            st.iSubItem = 2; st.pszText = (LPWSTR)line.c_str();
+            SendMessageW(lv, LVM_SETITEMTEXTW, idx, (LPARAM)&st);
+            any = true;
+            from = p + std::max(1, len);
+        }
+        if (any) notes++;
+        if (more) break;
+    }
+    SendMessageW(lv, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(lv, NULL, TRUE);
+    if (g_findHits.empty()) FindStatus(T(L"Bulunamadı."));
+    else {
+        std::wstring m = Fmt(T(L"%1 sonuç, %2 notta."), std::to_wstring(g_findHits.size()), std::to_wstring(notes));
+        if (more) m += L" " + std::wstring(T(L"(ilk 5000 sonuç gösteriliyor)"));
+        FindStatus(m);
+    }
+}
+
+static void FindGoToHit(int idx) {
+    if (idx < 0 || idx >= (int)g_findHits.size()) return;
+    const FindHit& h = g_findHits[idx];
+    if (!FindNote(h.id)) { FindStatus(T(L"Bu not artık yok.")); return; }
+    OpenNote(h.id);
+    int n = GetWindowTextLengthW(g_hBody);
+    if (h.pos + h.len > n) return;   // not o aradan beri değişti
+    FindSelect(h.pos, h.len);
+}
+
+static void ThemeFindDialog() {
+    if (!g_hFind) return;
+    ThemeDialog(g_hFind);
+    // Temalı onay kutuları koyu zeminde yazı rengini dinlemiyor; koyu temada klasik çizim
+    for (int id : { IDC_FCASE, IDC_FSCOPE })
+        if (g_pal.dark) SetWindowTheme(GetDlgItem(g_hFind, id), L"", L"");
+    HWND lv = GetDlgItem(g_hFind, IDC_FRES);
+    ListView_SetBkColor(lv, g_pal.list);
+    ListView_SetTextBkColor(lv, g_pal.list);
+    ListView_SetTextColor(lv, g_pal.ink);
+    ThemeControl(lv, true);
+    ThemeControl(ListView_GetHeader(lv), true);
+    InvalidateRect(g_hFind, NULL, TRUE);
+}
+
+static INT_PTR CALLBACK FindDlgProc(HWND d, UINT msg, WPARAM w, LPARAM l) {
+    if (INT_PTR r = DlgColor(msg, w)) return r;
+    switch (msg) {
+    case WM_INITDIALOG: {
+        SetWindowTextW(d, T(L"Bul"));
+        SetDlgItemTextW(d, IDC_FLABEL, T(L"Aranan:"));
+        SetDlgItemTextW(d, IDC_FCASE, T(L"Büyük/küçük harf duyarlı"));
+        SetDlgItemTextW(d, IDC_FSCOPE, T(L"Tümünü bul: tüm notlarda ara"));
+        SetDlgItemTextW(d, IDC_FNEXT, T(L"Sonrakini bul"));
+        SetDlgItemTextW(d, IDC_FPREV, T(L"Öncekini bul"));
+        SetDlgItemTextW(d, IDC_FALL, T(L"Tümünü bul"));
+        SetDlgItemTextW(d, IDCANCEL, T(L"Kapat"));
+        CheckDlgButton(d, IDC_FCASE, g_findCase ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(d, IDC_FSCOPE, g_findAllNotes ? BST_CHECKED : BST_UNCHECKED);
+        SetDlgItemTextW(d, IDC_FTEXT, g_findText.c_str());
+        SendMessageW(d, WM_SETICON, ICON_SMALL, (LPARAM)g_hIconSm);
+        HWND lv = GetDlgItem(d, IDC_FRES);
+        ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+        RECT rc; GetClientRect(lv, &rc);
+        int W = rc.right - rc.left;
+        LVCOLUMNW c = {};
+        c.mask = LVCF_TEXT | LVCF_WIDTH;
+        c.pszText = (LPWSTR)T(L"Not"); c.cx = W * 30 / 100;
+        SendMessageW(lv, LVM_INSERTCOLUMNW, 0, (LPARAM)&c);
+        c.pszText = (LPWSTR)T(L"Satır"); c.cx = W * 10 / 100;
+        SendMessageW(lv, LVM_INSERTCOLUMNW, 1, (LPARAM)&c);
+        c.pszText = (LPWSTR)T(L"Metin"); c.cx = W - W * 30 / 100 - W * 10 / 100 - GetSystemMetrics(SM_CXVSCROLL);
+        SendMessageW(lv, LVM_INSERTCOLUMNW, 2, (LPARAM)&c);
+        // Ana pencerenin sağ üstüne yerleş
+        RECT mr, dr; GetWindowRect(g_hwnd, &mr); GetWindowRect(d, &dr);
+        int x = mr.right - (dr.right - dr.left) - S(28), y = mr.top + S(90);
+        SetWindowPos(d, NULL, std::max((int)mr.left, x), y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+        return TRUE;
+    }
+    case WM_COMMAND:
+        switch (LOWORD(w)) {
+        case IDC_FNEXT: case IDOK: {
+            // Sonuç listesindeyken Enter seçili sonuca gider
+            HWND lv = GetDlgItem(d, IDC_FRES);
+            if (GetFocus() == lv) {
+                int i = ListView_GetNextItem(lv, -1, LVNI_SELECTED);
+                if (i >= 0) {
+                    LVITEMW it = {}; it.mask = LVIF_PARAM; it.iItem = i;
+                    SendMessageW(lv, LVM_GETITEMW, 0, (LPARAM)&it);
+                    FindGoToHit((int)it.lParam);
+                }
+                return TRUE;
+            }
+            FindStep(false);
+            return TRUE;
+        }
+        case IDC_FPREV: FindStep(true); return TRUE;
+        case IDC_FALL:  FindAll(); return TRUE;
+        case IDCANCEL:  CloseFindDialog(); return TRUE;
+        }
+        break;
+    case WM_NOTIFY: {
+        NMHDR* nh = (NMHDR*)l;
+        if (nh->idFrom == IDC_FRES && nh->code == NM_DBLCLK) {
+            int i = ListView_GetNextItem(nh->hwndFrom, -1, LVNI_SELECTED);
+            if (i >= 0) {
+                LVITEMW it = {}; it.mask = LVIF_PARAM; it.iItem = i;
+                SendMessageW(nh->hwndFrom, LVM_GETITEMW, 0, (LPARAM)&it);
+                FindGoToHit((int)it.lParam);
+            }
+            return TRUE;
+        }
+        break;
+    }
+    case WM_CLOSE:
+        CloseFindDialog();
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void ShowFindDialog() {
+    if (g_locked) return;
+    // Düzenleyicide tek satırlık bir seçim varsa aranan metin o olsun
+    if (!g_preview && FindNote(g_curId)) {
+        DWORD a = 0, b = 0;
+        SendMessageW(g_hBody, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+        if (b > a && b - a <= 200) {
+            std::wstring t = GetText(g_hBody);
+            if (b <= t.size()) {
+                std::wstring sel = t.substr(a, b - a);
+                if (sel.find_first_of(L"\r\n") == std::wstring::npos) g_findText = sel;
+            }
+        }
+    }
+    if (!g_hFind) {
+        g_hFind = CreateDialogParamW(g_hInst, MAKEINTRESOURCEW(IDD_FIND), g_hwnd, FindDlgProc, 0);
+        if (!g_hFind) return;
+        ThemeFindDialog();
+        ShowWindow(g_hFind, SW_SHOW);
+    } else {
+        SetDlgItemTextW(g_hFind, IDC_FTEXT, g_findText.c_str());
+        SetActiveWindow(g_hFind);
+    }
+    HWND e = GetDlgItem(g_hFind, IDC_FTEXT);
+    SetFocus(e);
+    SendMessageW(e, EM_SETSEL, 0, -1);
+}
+
+static void CloseFindDialog() {
+    if (!g_hFind) return;
+    FindReadOptions();
+    HWND d = g_hFind;
+    g_hFind = NULL;
+    g_findHits.clear();
+    DestroyWindow(d);
+    if (IsWindowVisible(g_hwnd) && !g_locked) SetActiveWindow(g_hwnd);
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == g_msgTaskbarCreated && g_msgTaskbarCreated) { TrayAdd(); return 0; }
 
@@ -4790,6 +5077,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             if (f == g_hBody || f == g_hTitle || f == g_hSearch || f == g_hPrev) SendMessageW(f, EM_SETSEL, 0, -1);
             return 0;
         }
+        case IDM_FINDDLG:   ShowFindDialog(); return 0;
+        case IDM_FINDNEXT:  FindStep(false); return 0;
+        case IDM_FINDPREV:  FindStep(true); return 0;
         case IDM_FIND:
             SetFocus(g_hSearch);
             SendMessageW(g_hSearch, EM_SETSEL, 0, -1);
@@ -5094,7 +5384,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
         { FCONTROL | FVIRTKEY, 'N', IDM_NEW },     { FCONTROL | FVIRTKEY, 'S', IDM_SAVE },
         { FCONTROL | FVIRTKEY, 'O', IDM_IMPORT },  { FCONTROL | FVIRTKEY, 'E', IDM_EXPORT },
         { FCONTROL | FVIRTKEY, 'L', IDM_LOCK },    { FCONTROL | FVIRTKEY, 'P', IDM_PREVIEW },
-        { FCONTROL | FVIRTKEY, 'F', IDM_FIND },    { FCONTROL | FVIRTKEY, 'A', IDM_SELALL },
+        { FCONTROL | FVIRTKEY, 'F', IDM_FINDDLG }, { FCONTROL | FVIRTKEY, 'A', IDM_SELALL },
+        { FCONTROL | FSHIFT | FVIRTKEY, 'F', IDM_FIND },
+        { FVIRTKEY, VK_F3, IDM_FINDNEXT },         { FSHIFT | FVIRTKEY, VK_F3, IDM_FINDPREV },
         { FCONTROL | FVIRTKEY, 'B', IDM_BOLD },    { FCONTROL | FVIRTKEY, 'I', IDM_ITALIC },
         { FCONTROL | FVIRTKEY, 'Q', IDM_EXIT },    { FVIRTKEY, VK_F5, IDM_PREVIEW },
         { FCONTROL | FVIRTKEY, 'V', IDM_PASTE },   { FCONTROL | FSHIFT | FVIRTKEY, 'V', IDM_PASTEPLAIN },
@@ -5129,6 +5421,17 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
 
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {
+        // Bul penceresi: F3 ana pencereye, diğer tuşlar pencerenin kendisine (Ctrl+V vb. kutuda çalışsın)
+        if (g_hFind && (m.hwnd == g_hFind || IsChild(g_hFind, m.hwnd))) {
+            if (m.message == WM_KEYDOWN && m.wParam == VK_F3) {
+                FindStep(GetKeyState(VK_SHIFT) < 0);
+                continue;
+            }
+            if (IsDialogMessageW(g_hFind, &m)) continue;
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+            continue;
+        }
         if (!g_hAccel || !TranslateAcceleratorW(g_hwnd, g_hAccel, &m)) {
             TranslateMessage(&m);
             DispatchMessageW(&m);

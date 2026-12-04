@@ -56,7 +56,8 @@ Kurulum gerektirmez; Windows 10 ve 11'de çalışır.
   Not düzenlense de işaret kaybolmaz: kenar notu metni ve çevresini hatırlar, metin silinirse "İşaret ettiği yer bulunamadı" bölümüne düşer. F7 paneli açar ya da gizler. Kenar notları notla birlikte şifreli saklanır.
 - **Temalar:** Sistem, Açık, Sepya ve Koyu (**Görünüm → Tema**). Pencere, menü ve başlık çubuğu, not listesi, düzenleyici, önizleme, Marginalia ve SQL renkleri tek bir paletten gelir.
 - **Geniş ekran:** Düz metin okunur genişlikte kalır, kod blokları ve tablolar pencereyi doldurur. Not listesinin yanındaki boşluğu sürükleyerek listeyi genişletebilirsiniz.
-- **Arama:** Başlık ve içerikte anlık arama (Ctrl+F)
+- **Bul** (Ctrl+F): notun içinde sonrakini / öncekini bul (F3 / Shift+F3) ve **Tümünü bul**; eşleşen tüm satırları bu notta ya da tüm notlarda listeler, sonuca çift tıklayınca oraya gider.
+- **Notlarda ara** (Ctrl+Shift+F): başlık ve içerikte anlık arama, not listesini süzer
 - **Otomatik kayıt:** Yazmayı bıraktıktan 1,5 saniye sonra şifreli olarak kaydedilir.
   Her kayıtta bir önceki sürüm `notlar.bak` olarak saklanır.
 - **Tepside çalışma:** Pencereyi kapatınca uygulama tepsiye iner ve kilitlenir.
@@ -84,7 +85,9 @@ Arayüz Türkçe, İngilizce, Almanca, İtalyanca, Fransızca, İspanyolca ve Po
 | Ctrl+Shift+M | Kenar notu ekle |
 | F7 | Marginalia panelini aç / gizle |
 | Ctrl+B / Ctrl+I | Seçili metni kalın / italik yap |
-| Ctrl+F | Notlarda ara |
+| Ctrl+F | Bul (sonraki, önceki, tümünü bul) |
+| F3 / Shift+F3 | Sonrakini / öncekini bul |
+| Ctrl+Shift+F | Notlarda ara (listeyi süz) |
 | Ctrl+L | Kilitle |
 | Ctrl+Q | Çıkış |
 

@@ -42,7 +42,7 @@ No installation, no account, no cloud. Notes are encrypted on your own computer.
   Anchors survive editing: a note remembers the passage and its surroundings, and lands under "The marked passage was not found" if the text is gone. F7 shows or hides the panel. Margin notes are stored encrypted with the note.
 - **Themes:** System, Light, Sepia and Dark (**View → Theme**). The window, menu bar, title bar, note list, editor, preview, Marginalia and SQL colours all follow one palette.
 - **Wide screens:** text stays at a readable width while code blocks and tables use the whole window. Drag the gap next to the note list to resize it.
-- **Search** (Ctrl+F), **autosave** with a backup of the previous version, **tray mode** with auto-lock after 15 minutes, and **start with Windows**.
+- **Find** (Ctrl+F) inside a note with Find next / previous (F3 / Shift+F3) and **Find all**, which lists every matching line in the note or in all notes; double-click a result to jump to it. **Search notes** (Ctrl+Shift+F) filters the note list. Also **autosave** with a backup of the previous version, **tray mode** with auto-lock after 15 minutes, and **start with Windows**.
 
 ## Languages
 
@@ -64,7 +64,9 @@ The app starts in your Windows language and can be switched from the **Dil / Lan
 | Ctrl+Shift+M | Add margin note |
 | F7 | Show / hide Marginalia |
 | Ctrl+B / Ctrl+I | Bold / italic |
-| Ctrl+F | Search notes |
+| Ctrl+F | Find (Find next, Find previous, Find all) |
+| F3 / Shift+F3 | Find next / previous |
+| Ctrl+Shift+F | Search notes (filter the list) |
 | Ctrl+L | Lock |
 | Ctrl+Q | Exit |
 
