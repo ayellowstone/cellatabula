@@ -130,7 +130,7 @@ enum {
     IDC_DUECHK, IDC_DUE, IDC_BTNPREV, IDC_BODY, IDC_PREVIEW, IDC_STATUS, IDC_BTNMARG, IDC_LBLDUE
 };
 enum {
-    IDM_NEW = 3001, IDM_SAVE, IDM_IMPORT, IDM_EXPORT, IDM_EXPORTALL, IDM_EXPORTHTML, IDM_LOCK, IDM_EXIT,
+    IDM_NEW = 3001, IDM_SAVE, IDM_IMPORT, IDM_EXPORT, IDM_EXPORTALL, IDM_EXPORTHTML, IDM_EXPORTPDF, IDM_LOCK, IDM_EXIT,
     IDM_DELETE, IDM_BOLD, IDM_ITALIC, IDM_SELALL, IDM_FIND, IDM_PREVIEW,
     IDM_CHPASS, IDM_AUTOSTART, IDM_ASSOC, IDM_OPENDIR, IDM_ABOUT, IDM_TRAY_OPEN, IDM_RECOVERY, IDM_NOPASS,
     IDM_PASTE, IDM_PASTEPLAIN, IDM_FMTJSON, IDM_FMTSQL, IDM_MADD, IDM_MTOGGLE, IDM_FINDDLG, IDM_FINDNEXT, IDM_FINDPREV,
@@ -1597,6 +1597,8 @@ static std::wstring CodeForExport(const std::wstring& body, bool sql) {
 
 static void StartHtmlExport(const Note& n, const std::wstring& path);
 static bool HtmlExportAvailable();
+static bool PdfExportAvailable();
+static void StartPdfExport(const Note& n, const std::wstring& path);
 
 static void ExportCurrent() {
     CommitCurrent();
@@ -1672,6 +1674,39 @@ static void ExportHtml() {
     ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER;
     if (!GetSaveFileNameW(&ofn)) return;
     StartHtmlExport(*n, file);
+}
+
+// Dosya > Notu PDF olarak dışa aktar
+static void ExportPdf() {
+    CommitCurrent();
+    Note* n = FindNote(g_curId);
+    if (!n) return;
+    if (!HtmlExportAvailable()) {
+        MessageBoxW(g_hwnd, T(L"PDF olarak dışa aktarmak için WebView2 önizlemesi gerekir."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
+    if (!PdfExportAvailable()) {
+        MessageBoxW(g_hwnd, T(L"Bu bilgisayardaki WebView2 sürümü PDF oluşturmayı desteklemiyor. Microsoft Edge WebView2'yi güncelleyin."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
+    std::wstring base = SanitizeFileName(DisplayTitle(*n));
+    for (const wchar_t* e : { L".sql", L".json", L".md", L".txt", L".html", L".pdf" }) {
+        size_t el = lstrlenW(e);
+        if (base.size() > el && ToLowerTR(base.substr(base.size() - el)) == e) { base.resize(base.size() - el); break; }
+    }
+    wchar_t file[MAX_PATH * 2];
+    lstrcpynW(file, (base + L".pdf").c_str(), ARRAYSIZE(file));
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = g_hwnd;
+    std::wstring flt = std::wstring(T(L"PDF belgesi")) + L" (*.pdf)" + L'\0' + L"*.pdf" + L'\0' + L'\0';
+    ofn.lpstrFilter = flt.c_str();
+    ofn.lpstrFile = file; ofn.nMaxFile = ARRAYSIZE(file);
+    ofn.lpstrDefExt = L"pdf";
+    ofn.lpstrTitle = T(L"Notu PDF olarak dışa aktar");
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER;
+    if (!GetSaveFileNameW(&ofn)) return;
+    StartPdfExport(*n, file);
 }
 
 static void ExportAll() {
@@ -2027,6 +2062,8 @@ struct ICoreWebView2;
 struct ICoreWebView2Controller;
 struct ICoreWebView2Environment;
 struct ICoreWebView2Settings;
+struct ICoreWebView2PrintSettings;
+struct IWvPrintToPdf;
 struct ICoreWebView2NavigationStartingEventArgs;
 struct ICoreWebView2NewWindowRequestedEventArgs;
 struct ICoreWebView2WebMessageReceivedEventArgs;
@@ -2076,6 +2113,52 @@ struct ICoreWebView2 : IUnknown {
     WV_SLOT(33) WV_SLOT(34) WV_SLOT(35) WV_SLOT(36) WV_SLOT(37) WV_SLOT(38) WV_SLOT(39) WV_SLOT(40) WV_SLOT(41)
     virtual HRESULT STDMETHODCALLTYPE add_NewWindowRequested(IWvNewWindow*, KEvToken*) = 0; // 42
 };
+struct ICoreWebView2_7 : ICoreWebView2 {
+    WV_SLOT(43) WV_SLOT(44) WV_SLOT(45) WV_SLOT(46) WV_SLOT(47) WV_SLOT(48) WV_SLOT(49) WV_SLOT(50)
+    WV_SLOT(51) WV_SLOT(52) WV_SLOT(53) WV_SLOT(54) WV_SLOT(55) WV_SLOT(56) WV_SLOT(57) WV_SLOT(58)
+    WV_SLOT(59) WV_SLOT(60) WV_SLOT(61) WV_SLOT(62) WV_SLOT(63) WV_SLOT(64) WV_SLOT(65) WV_SLOT(66)
+    WV_SLOT(67) WV_SLOT(68) WV_SLOT(69) WV_SLOT(70) WV_SLOT(71) WV_SLOT(72) WV_SLOT(73) WV_SLOT(74)
+    WV_SLOT(75) WV_SLOT(76) WV_SLOT(77)
+    virtual HRESULT STDMETHODCALLTYPE PrintToPdf(LPCWSTR, ICoreWebView2PrintSettings*, IWvPrintToPdf*) = 0; // 78
+};
+// PDF: ICoreWebView2_7::PrintToPdf (78), ICoreWebView2Environment6::CreatePrintSettings (12)
+struct ICoreWebView2PrintSettings : IUnknown {
+    WV_SLOT(1)
+    virtual HRESULT STDMETHODCALLTYPE put_Orientation(int) = 0;                   // 2
+    WV_SLOT(3)
+    virtual HRESULT STDMETHODCALLTYPE put_ScaleFactor(double) = 0;                // 4
+    WV_SLOT(5)
+    virtual HRESULT STDMETHODCALLTYPE put_PageWidth(double) = 0;                  // 6
+    WV_SLOT(7)
+    virtual HRESULT STDMETHODCALLTYPE put_PageHeight(double) = 0;                 // 8
+    WV_SLOT(9)
+    virtual HRESULT STDMETHODCALLTYPE put_MarginTop(double) = 0;                  // 10
+    WV_SLOT(11)
+    virtual HRESULT STDMETHODCALLTYPE put_MarginBottom(double) = 0;               // 12
+    WV_SLOT(13)
+    virtual HRESULT STDMETHODCALLTYPE put_MarginLeft(double) = 0;                 // 14
+    WV_SLOT(15)
+    virtual HRESULT STDMETHODCALLTYPE put_MarginRight(double) = 0;                // 16
+    WV_SLOT(17)
+    virtual HRESULT STDMETHODCALLTYPE put_ShouldPrintBackgrounds(BOOL) = 0;       // 18
+    WV_SLOT(19)
+    virtual HRESULT STDMETHODCALLTYPE put_ShouldPrintSelectionOnly(BOOL) = 0;     // 20
+    WV_SLOT(21)
+    virtual HRESULT STDMETHODCALLTYPE put_ShouldPrintHeaderAndFooter(BOOL) = 0;   // 22
+    WV_SLOT(23)
+    virtual HRESULT STDMETHODCALLTYPE put_HeaderTitle(LPCWSTR) = 0;               // 24
+    WV_SLOT(25)
+    virtual HRESULT STDMETHODCALLTYPE put_FooterUri(LPCWSTR) = 0;                 // 26
+};
+struct IWvPrintToPdf : IUnknown { virtual HRESULT STDMETHODCALLTYPE Invoke(HRESULT, BOOL) = 0; };
+struct ICoreWebView2Environment6 : ICoreWebView2Environment {
+    WV_SLOT(2) WV_SLOT(3) WV_SLOT(4) WV_SLOT(5)        // Environment
+    WV_SLOT(6)                                          // Environment2
+    WV_SLOT(7) WV_SLOT(8)                               // Environment3
+    WV_SLOT(9)                                          // Environment4
+    WV_SLOT(10) WV_SLOT(11)                             // Environment5
+    virtual HRESULT STDMETHODCALLTYPE CreatePrintSettings(ICoreWebView2PrintSettings**) = 0; // 12
+};
 struct ICoreWebView2Settings : IUnknown {
     WV_SLOT(1)
     virtual HRESULT STDMETHODCALLTYPE put_IsScriptEnabled(BOOL) = 0;              // 2
@@ -2123,6 +2206,9 @@ static const GUID IID_WvNavStarting  = { 0x9adbe429, 0xf36d, 0x432b, { 0x9d, 0xd
 static const GUID IID_WvNewWindow    = { 0xd4c185fe, 0xc81c, 0x4989, { 0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51 } };
 static const GUID IID_WvWebMessage   = { 0x57213f19, 0x00e6, 0x49fa, { 0x8e, 0x07, 0x89, 0x8e, 0xa0, 0x1e, 0xcb, 0xd2 } };
 static const GUID IID_WvAccelKey     = { 0xb29c7e28, 0xfa79, 0x41a8, { 0x8e, 0x44, 0x65, 0x81, 0x1c, 0x76, 0xdc, 0xb2 } };
+static const GUID IID_WvPrintToPdf   = { 0xccf1ef04, 0xfd8e, 0x4d5f, { 0xb2, 0xde, 0x09, 0x83, 0xe4, 0x1b, 0x8c, 0x36 } };
+static const GUID IID_WvWebView7     = { 0x79c24d83, 0x09a3, 0x45ae, { 0x94, 0x18, 0x48, 0x7f, 0x32, 0xa5, 0x87, 0x40 } };
+static const GUID IID_WvEnv6         = { 0xe59ee362, 0xacbd, 0x4857, { 0x9a, 0x8e, 0xd3, 0x64, 0x4d, 0x94, 0x59, 0xa9 } };
 static const GUID IID_WvController2  = { 0xc979903e, 0xd4ca, 0x4228, { 0x92, 0xeb, 0x47, 0xee, 0x3f, 0xa9, 0x6e, 0xab } };
 
 template <class I, const GUID* PIID, class... A>
@@ -2145,6 +2231,7 @@ typedef WvHandler<IWvCtlCompleted, &IID_WvCtlCompleted, HRESULT, ICoreWebView2Co
 typedef WvHandler<IWvNavStarting, &IID_WvNavStarting, ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs*> NavStartingH;
 typedef WvHandler<IWvNewWindow, &IID_WvNewWindow, ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs*> NewWindowH;
 typedef WvHandler<IWvWebMessage, &IID_WvWebMessage, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*> WebMessageH;
+typedef WvHandler<IWvPrintToPdf, &IID_WvPrintToPdf, HRESULT, BOOL> PrintToPdfH;
 typedef WvHandler<IWvAccelKey, &IID_WvAccelKey, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs*> AccelKeyH;
 
 typedef HRESULT (STDAPICALLTYPE* PFN_CreateWvEnv)(PCWSTR, PCWSTR, IUnknown*, IWvEnvCompleted*);
@@ -2154,6 +2241,7 @@ static int g_wvState = WV_NONE;
 static bool g_wvPageReady = false;
 static ICoreWebView2Controller* g_wvCtl = nullptr;
 static ICoreWebView2* g_wv = nullptr;
+static ICoreWebView2Environment6* g_wvEnv6 = nullptr;   // PDF için (eski WebView2 sürümlerinde yok)
 static RECT g_wvRect = {};
 
 static void RenderPreview();
@@ -2739,6 +2827,70 @@ static void StartHtmlExport(const Note& n, const std::wstring& path) {
     g_wv->PostWebMessageAsJson(j.c_str());
 }
 
+// ---------------------------------------------------------------------
+//  PDF dışa aktarma: önizleme sayfası yazdırma görünümüyle (açık tema,
+//  kenar notları ve düğmeler gizli) WebView2'nin PrintToPdf'i ile basılır.
+// ---------------------------------------------------------------------
+static std::wstring g_pdfPath, g_pdfTitle;
+static bool g_pdfBusy = false;
+
+static bool PdfExportAvailable() {
+    if (!g_wvEnv6 || !g_wv) return false;
+    ICoreWebView2_7* w7 = nullptr;
+    if (FAILED(g_wv->QueryInterface(IID_WvWebView7, (void**)&w7)) || !w7) return false;
+    w7->Release();
+    return true;
+}
+
+static void StartPdfExport(const Note& n, const std::wstring& path) {
+    if (g_pdfBusy || !HtmlExportAvailable()) return;
+    g_pdfBusy = true;
+    g_pdfPath = path;
+    g_pdfTitle = DisplayTitle(n);
+    bool late = n.hasDue && n.due <= NowFT();
+    std::wstring j = L"{\"cmd\":\"print\",\"md\":\"" + JsonEsc(n.body) +
+                     L"\",\"due\":\"" + (n.hasDue ? FormatFT(n.due) : std::wstring()) +
+                     L"\",\"overdue\":" + (late ? L"true" : L"false") + L"}";
+    g_wv->PostWebMessageAsJson(j.c_str());
+    SetCursor(LoadCursorW(NULL, IDC_WAIT));
+}
+
+static void PdfDone(bool ok) {
+    g_pdfBusy = false;
+    g_pdfPath.clear();
+    WvRender();   // önizlemeyi eski hâline getir
+    if (!ok) MessageBoxW(g_hwnd, T(L"PDF oluşturulamadı."), APP_NAME, MB_ICONERROR);
+}
+
+// Sayfa yazdırmaya hazır (görseller yüklendi ya da süre doldu)
+static void PrintPdfNow() {
+    if (!g_pdfBusy || g_pdfPath.empty()) return;
+    ICoreWebView2_7* w7 = nullptr;
+    ICoreWebView2PrintSettings* ps = nullptr;
+    if (!g_wv || FAILED(g_wv->QueryInterface(IID_WvWebView7, (void**)&w7)) || !w7) { PdfDone(false); return; }
+    if (g_wvEnv6 && SUCCEEDED(g_wvEnv6->CreatePrintSettings(&ps)) && ps) {
+        ps->put_Orientation(0);                 // dikey
+        ps->put_PageWidth(8.27);                // A4 (inç)
+        ps->put_PageHeight(11.69);
+        ps->put_MarginTop(0.6);  ps->put_MarginBottom(0.6);
+        ps->put_MarginLeft(0.6); ps->put_MarginRight(0.6);
+        ps->put_ShouldPrintBackgrounds(TRUE);   // kod bloğu ve tablo başlığı zemini
+        ps->put_ShouldPrintSelectionOnly(FALSE);
+        ps->put_ShouldPrintHeaderAndFooter(TRUE);   // üstte başlık, altta sayfa numarası
+        ps->put_HeaderTitle(g_pdfTitle.c_str());
+        ps->put_FooterUri(L"");                 // adres gösterilmesin
+    }
+    PrintToPdfH* h = new PrintToPdfH([](HRESULT hr, BOOL ok) -> HRESULT {
+        PdfDone(SUCCEEDED(hr) && ok);
+        return S_OK;
+    });
+    HRESULT hr = w7->PrintToPdf(g_pdfPath.c_str(), ps, h);
+    h->Release();
+    if (ps) ps->Release();
+    w7->Release();
+    if (FAILED(hr)) PdfDone(false);
+}
+
 // Önizlemeden gelen sayfa: ilk satır görsel sayısı, sonra her satıra bir adres, ardından HTML
 static void FinishHtmlExport(const std::wstring& msg) {
     std::wstring path; path.swap(g_htmlExportPath);
@@ -2844,6 +2996,8 @@ static void WvOnMessage(const std::wstring& m) {
         SetClipboardText(NormalizeNewlines(arg));
     } else if (kind == L"fmt") {
         FormatBlockAt(_wtoi(arg.c_str()));
+    } else if (kind == L"pdfready") {
+        PrintPdfNow();
     } else if (kind == L"exphtml") {
         FinishHtmlExport(arg);
     } else if (kind == L"task") {
@@ -2909,6 +3063,7 @@ static int WvAccelCommand(UINT vk) {
     if (ctrl && shift && vk == 'Q') return IDM_FMTSQL;
     if (ctrl && shift && vk == 'F') return IDM_FIND;
     if (ctrl && shift && vk == 'E') return IDM_EXPORTHTML;
+    if (ctrl && shift && vk == 'D') return IDM_EXPORTPDF;
     if (!ctrl && vk == VK_F3) return shift ? IDM_FINDPREV : IDM_FINDNEXT;
     if (!ctrl || shift) return 0;
     switch (vk) {
@@ -3002,6 +3157,7 @@ static void InitWebView() {
     std::wstring udf = LocalDataDir() + L"\\WebView2";
     EnvCompletedH* eh = new EnvCompletedH([](HRESULT hr, ICoreWebView2Environment* env) -> HRESULT {
         if (FAILED(hr) || !env) { WvFailed(); return S_OK; }
+        if (!g_wvEnv6) env->QueryInterface(IID_WvEnv6, (void**)&g_wvEnv6);
         CtlCompletedH* ch = new CtlCompletedH([](HRESULT hr2, ICoreWebView2Controller* ctl) -> HRESULT {
             if (FAILED(hr2) || !ctl) { WvFailed(); return S_OK; }
             WvOnController(ctl);
@@ -4134,6 +4290,7 @@ static HMENU BuildMenu() {
     AppendMenuW(f, MF_STRING, IDM_IMPORT, T(L"&İçe aktar (.md .txt .sql .json)...\tCtrl+O"));
     AppendMenuW(f, MF_STRING, IDM_EXPORT, T(L"Notu &dışa aktar (.md .txt .sql .json)...\tCtrl+E"));
     AppendMenuW(f, MF_STRING, IDM_EXPORTHTML, T(L"Notu &HTML olarak dışa aktar...\tCtrl+Shift+E"));
+    AppendMenuW(f, MF_STRING, IDM_EXPORTPDF, T(L"Notu &PDF olarak dışa aktar...\tCtrl+Shift+D"));
     AppendMenuW(f, MF_STRING, IDM_EXPORTALL, T(L"&Tüm notları klasöre dışa aktar..."));
     AppendMenuW(f, MF_SEPARATOR, 0, NULL);
     AppendMenuW(f, MF_STRING, IDM_LOCK, T(L"Ki&litle\tCtrl+L"));
@@ -4916,6 +5073,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         EnableMenuItem(m, IDM_DELETE, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_EXPORT, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_EXPORTHTML, MF_BYCOMMAND | en);
+        EnableMenuItem(m, IDM_EXPORTPDF, MF_BYCOMMAND | en);
         EnableMenuItem(m, IDM_PREVIEW, MF_BYCOMMAND | en);
         return 0;
     }
@@ -5094,6 +5252,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case IDM_EXPORT:    ExportCurrent(); return 0;
         case IDM_EXPORTALL: ExportAll(); return 0;
         case IDM_EXPORTHTML: ExportHtml(); return 0;
+        case IDM_EXPORTPDF:  ExportPdf(); return 0;
         case IDM_LOCK:      LockApp(); return 0;
         case IDM_EXIT:      ExitApp(); return 0;
         case IDM_TRAY_OPEN: PostMessageW(hwnd, WM_APP_SHOW, 0, 0); return 0;
@@ -5418,7 +5577,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
     ACCEL acc[] = {
         { FCONTROL | FVIRTKEY, 'N', IDM_NEW },     { FCONTROL | FVIRTKEY, 'S', IDM_SAVE },
         { FCONTROL | FVIRTKEY, 'O', IDM_IMPORT },  { FCONTROL | FVIRTKEY, 'E', IDM_EXPORT },
-        { FCONTROL | FSHIFT | FVIRTKEY, 'E', IDM_EXPORTHTML },
+        { FCONTROL | FSHIFT | FVIRTKEY, 'E', IDM_EXPORTHTML }, { FCONTROL | FSHIFT | FVIRTKEY, 'D', IDM_EXPORTPDF },
         { FCONTROL | FVIRTKEY, 'L', IDM_LOCK },    { FCONTROL | FVIRTKEY, 'P', IDM_PREVIEW },
         { FCONTROL | FVIRTKEY, 'F', IDM_FINDDLG }, { FCONTROL | FVIRTKEY, 'A', IDM_SELALL },
         { FCONTROL | FSHIFT | FVIRTKEY, 'F', IDM_FIND },

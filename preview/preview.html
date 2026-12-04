@@ -148,6 +148,32 @@ img{max-width:100%;border-radius:8px}
 .code.sql .hljs-number{color:var(--sq-ink)}
 .code.sql .hljs-operator,.code.sql .hljs-punctuation,.code.sql .hljs-literal,.code.sql .ssms-gray{color:var(--sq-gray)}
 .code.sql .hljs-variable,.code.sql .hljs-template-variable{color:var(--sq-ink)}
+/* PDF / yazdırma: her zaman açık tema, kenar notları ve düğmeler gizli */
+@media print{
+  html,html[data-theme]{
+    --bg:#faf9f5; --fg:#1f1e1d; --soft:#3d3a35; --muted:#7a776f; --line:#e6e2d8;
+      --code:#f5f3ec; --codehead:#ece8de; --inl:#efebe2; --inlfg:#a8432a;
+      --accent:#c96442; --link:#1f63b8; --th:#f2efe7;
+      --panel:#f3f0e8; --sidetitle:#5b4a2e; --card:#ffffff; --gold:#d9a43f; --gold-a:rgba(217,164,63,.3);
+      --hl:rgba(242,196,92,.30); --hl2:rgba(242,196,92,.62); --hlline:rgba(214,160,48,.85); --resline:rgba(150,145,130,.8);
+      --hover:rgba(0,0,0,.06); --quote:#dccfbf; --codefg:#2b2a27; --ok:#2f7d4a; --lost:#c0392b; --lostfg:#b42318;
+      --pillbg:#f3e6dd; --pillfg:#9a4527; --latebg:#fbe0da; --latefg:#b42318; --sel:rgba(201,100,66,.22);
+      --thumb:#d6d2c8; --linkline:rgba(31,99,184,.35); --addbg:#ffffff; --addfg:#7a5a1e; --addhover:#fbf1dc; --shadow:rgba(60,40,20,.25);
+      --h-cmt:#8a877f; --h-kw:#a626a4; --h-str:#50a14f; --h-num:#986801; --h-title:#4078f2; --h-bi:#c18401; --h-tag:#e45649;
+      --sq-bg:#ffffff; --sq-ink:#000000; --sq-kw:#0000ff; --sq-fn:#ff00ff; --sq-str:#ff0000; --sq-cmt:#008000; --sq-gray:#808080;
+    --bg:#ffffff; color-scheme:light}
+  html,body{background:#fff}
+  #side,#addbtn,.code-head button{display:none!important}
+  #wrap,body.has-side #wrap,body.side-only #wrap{display:block;min-height:0}
+  body.side-only #doc{display:block}
+  #doc{padding:0;max-width:none}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible}
+  .table{overflow:visible}
+  .code,tr,img,blockquote,li.task{break-inside:avoid}
+  h1,h2,h3,h4,h5,h6{break-after:avoid}
+  mark.mn{background:none;border:0}
+  ::-webkit-scrollbar{display:none}
+}
 </style>
 </head>
 <body>
@@ -491,10 +517,27 @@ img{max-width:100%;border-radius:8px}
     post(('exphtml\n' + urls.length + '\n' + (urls.length ? urls.join('\n') + '\n' : '') + out).replace(/\x1f/g, ''));
   }
 
+  // PDF: notu sayfaya (düzenleme modunda gizli olsa da) yerleştir, görselleri bekle
+  function printPrep(d){
+    var html = '';
+    if (d.due) html += '<div class="meta"><span class="pill' + (d.overdue ? ' late' : '') + '">⏰ ' + esc(L.rem) + ': ' + esc(d.due) + '</span></div>';
+    if (!d.md || !d.md.trim()) html += '<p class="empty">' + esc(L.empty) + '</p>';
+    else html += DOMPurify.sanitize(marked.parse(d.md));
+    root.innerHTML = html; marks = {};
+    enhance(root, true);
+    var imgs = Array.prototype.filter.call(root.querySelectorAll('img'), function(im){ return !im.complete; });
+    var left = imgs.length, done = false;
+    function go(){ if (done) return; done = true; setTimeout(function(){ post('pdfready'); }, 120); }
+    if (!left) { go(); return; }
+    imgs.forEach(function(im){ var f = function(){ if (--left <= 0) go(); }; im.addEventListener('load', f); im.addEventListener('error', f); });
+    setTimeout(go, 8000);
+  }
+
   function render(d){
     if (d.cmd) {
       if (d.cmd === 'addsel') sendAdd(selAnchor());
       if (d.cmd === 'export') exportHtml(d);
+      if (d.cmd === 'print') printPrep(d);
       return;
     }
     if (d.i18n) L = d.i18n;

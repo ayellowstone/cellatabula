@@ -28,6 +28,7 @@ No installation, no account, no cloud. Notes are encrypted on your own computer.
   Importing copies the file's content into a new note. The original file is never edited, moved or deleted, and deleting the note does not touch it.
   **Export note** (Ctrl+E) saves a note as `.md`, `.txt`, `.sql` or `.json`. For `.sql` and `.json`, only the code inside the note's code blocks is written.
   **Export note as HTML** (File menu, Ctrl+Shift+E) saves a standalone page that looks like the preview (current theme, code colors, tables, checklists), with no scripts and no marginalia. Web images are downloaded once and embedded in the page (up to 20 MB each); images that can't be embedded stay as links. HTML export needs the WebView2 preview.
+  **Export note as PDF** (File menu, Ctrl+Shift+D) prints the note to an A4 PDF with the preview's engine: always the light theme, selectable text, clickable links, the note title at the top and page numbers at the bottom, no marginalia. Needs the WebView2 preview.
   Imported files are shown in preview. SQL and JSON files are added as code blocks.
 - **Markdown preview** (Ctrl+P / F5), rendered with Edge WebView2: headings, tables, highlighted code blocks with a Copy button, quotes, links.
   Clicking a to-do checkbox (`- [ ]`) in the preview updates the note. Without WebView2 a simpler built-in preview is used.
@@ -58,6 +59,7 @@ The app starts in your Windows language and can be switched from the **Dil / Lan
 | Ctrl+O | Import file (.md .txt .sql .json) |
 | Ctrl+E | Export note (.md .txt .sql .json) |
 | Ctrl+Shift+E | Export note as HTML |
+| Ctrl+Shift+D | Export note as PDF |
 | Ctrl+P or F5 | Preview / edit |
 | Ctrl+V | Paste (converts formatted text to Markdown) |
 | Ctrl+Shift+V | Paste as plain text |

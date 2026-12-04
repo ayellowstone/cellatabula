@@ -916,6 +916,18 @@ T = {'\n\nBu anahtarı kâğıda yazın ya da güvenli bir yerde saklayın. Şif
                                   'Aucun texte à formater.',
                                   'No hay texto para formatear.',
                                   'Não há texto para formatar.'],
+ "Bu bilgisayardaki WebView2 sürümü PDF oluşturmayı desteklemiyor. Microsoft Edge WebView2'yi güncelleyin.": ["The WebView2 version on this computer can't create PDFs. Please update Microsoft Edge "
+                                                                                                              'WebView2.',
+                                                                                                              'Die WebView2-Version auf diesem Computer kann keine PDFs erstellen. Bitte aktualisieren '
+                                                                                                              'Sie Microsoft Edge WebView2.',
+                                                                                                              'La versione di WebView2 su questo computer non può creare PDF. Aggiorna Microsoft Edge '
+                                                                                                              'WebView2.',
+                                                                                                              'La version de WebView2 de cet ordinateur ne peut pas créer de PDF. Mettez à jour '
+                                                                                                              'Microsoft Edge WebView2.',
+                                                                                                              'La versión de WebView2 de este equipo no puede crear PDF. Actualiza Microsoft Edge '
+                                                                                                              'WebView2.',
+                                                                                                              'A versão do WebView2 neste computador não consegue criar PDF. Atualize o Microsoft Edge '
+                                                                                                              'WebView2.'],
  'Bu defter için henüz kurtarma anahtarı yok.\n\nŞimdi oluşturulsun mu? Şifrenizi unutursanız notlarınızı bu anahtarla açabilirsiniz.': ['This notebook has no recovery key yet.\n'
                                                                                                                                          '\n'
                                                                                                                                          'Create one now? If you forget your password, you can open '
@@ -2526,6 +2538,12 @@ T = {'\n\nBu anahtarı kâğıda yazın ya da güvenli bir yerde saklayın. Şif
                                                    'Exporter la note en &HTML...\tCtrl+Maj+E',
                                                    'Exportar nota como &HTML...\tCtrl+Mayús+E',
                                                    'Exportar nota como &HTML...\tCtrl+Shift+E'],
+ 'Notu &PDF olarak dışa aktar...\tCtrl+Shift+D': ['Export note as &PDF...\tCtrl+Shift+D',
+                                                  'Notiz als &PDF exportieren...\tStrg+Umschalt+D',
+                                                  'Esporta nota come &PDF...\tCtrl+Maiusc+D',
+                                                  'Exporter la note en &PDF...\tCtrl+Maj+D',
+                                                  'Exportar nota como &PDF...\tCtrl+Mayús+D',
+                                                  'Exportar nota como &PDF...\tCtrl+Shift+D'],
  'Notu &dışa aktar (.md .txt .sql .json)...\tCtrl+E': ['&Export note (.md .txt .sql .json)...\tCtrl+E',
                                                        'Notiz &exportieren (.md .txt .sql .json)...\tStrg+E',
                                                        '&Esporta nota (.md .txt .sql .json)...\tCtrl+E',
@@ -2534,7 +2552,21 @@ T = {'\n\nBu anahtarı kâğıda yazın ya da güvenli bir yerde saklayın. Şif
                                                        '&Exportar nota (.md .txt .sql .json)...\tCtrl+E'],
  'Notu &sil...': ['&Delete note...', 'Notiz &löschen...', '&Elimina nota...', '&Supprimer la note...', '&Eliminar nota...', '&Eliminar nota...'],
  'Notu HTML olarak dışa aktar': ['Export note as HTML', 'Notiz als HTML exportieren', 'Esporta nota come HTML', 'Exporter la note en HTML', 'Exportar nota como HTML', 'Exportar nota como HTML'],
+ 'Notu PDF olarak dışa aktar': ['Export note as PDF', 'Notiz als PDF exportieren', 'Esporta nota come PDF', 'Exporter la note en PDF', 'Exportar nota como PDF', 'Exportar nota como PDF'],
  'Notu dışa aktar': ['Export note', 'Notiz exportieren', 'Esporta nota', 'Exporter la note', 'Exportar nota', 'Exportar nota'],
+ 'PDF belgesi': ['PDF document', 'PDF-Dokument', 'Documento PDF', 'Document PDF', 'Documento PDF', 'Documento PDF'],
+ 'PDF olarak dışa aktarmak için WebView2 önizlemesi gerekir.': ['Exporting as PDF requires the WebView2 preview.',
+                                                                'Für den PDF-Export wird die WebView2-Vorschau benötigt.',
+                                                                "Per esportare in PDF serve l'anteprima WebView2.",
+                                                                "L'export PDF nécessite l'aperçu WebView2.",
+                                                                'Para exportar a PDF se necesita la vista previa de WebView2.',
+                                                                'Para exportar em PDF é necessária a pré-visualização WebView2.'],
+ 'PDF oluşturulamadı.': ['The PDF could not be created.',
+                         'Die PDF-Datei konnte nicht erstellt werden.',
+                         'Impossibile creare il PDF.',
+                         'Impossible de créer le PDF.',
+                         'No se pudo crear el PDF.',
+                         'Não foi possível criar o PDF.'],
  'S&epya': ['S&epia', 'S&epia', 'S&eppia', 'S&épia', 'S&epia', 'S&épia'],
  'SQL dosyaları': ['SQL files', 'SQL-Dateien', 'File SQL', 'Fichiers SQL', 'Archivos SQL', 'Ficheiros SQL'],
  'Satır': ['Line', 'Zeile', 'Riga', 'Ligne', 'Línea', 'Linha'],
